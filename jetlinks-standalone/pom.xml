@@ -27,6 +27,16 @@
         </resources>
         <plugins>
             <plugin>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <!-- R2DBC tests need the MVStore bundled with H2. The separate, older
+                         MVStore shadows TransactionMap.lock on the test classpath. -->
+                    <classpathDependencyExcludes>
+                        <classpathDependencyExclude>com.h2database:h2-mvstore</classpathDependencyExclude>
+                    </classpathDependencyExcludes>
+                </configuration>
+            </plugin>
+            <plugin>
                 <artifactId>maven-install-plugin</artifactId>
                 <configuration>
                     <skip>true</skip>
@@ -171,6 +181,20 @@
             <activation>
                 <activeByDefault>true</activeByDefault>
             </activation>
+            <build>
+                <resources>
+                    <!-- The station UI includes the native video gateway editor entry.
+                         Without a local server build, retain the published community UI. -->
+                    <resource>
+                        <directory>${project.basedir}/../../jetlinks-community-ui-2.11/dist</directory>
+                        <targetPath>static</targetPath>
+                        <filtering>false</filtering>
+                        <excludes>
+                            <exclude>.vite/**</exclude>
+                        </excludes>
+                    </resource>
+                </resources>
+            </build>
             <dependencies>
                 <!--UI 相关依赖-->
                 <dependency>
@@ -277,6 +301,12 @@
         <dependency>
             <groupId>${project.groupId}</groupId>
             <artifactId>collector-opcua</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>${project.groupId}</groupId>
+            <artifactId>media-manager</artifactId>
             <version>${project.version}</version>
         </dependency>
 
