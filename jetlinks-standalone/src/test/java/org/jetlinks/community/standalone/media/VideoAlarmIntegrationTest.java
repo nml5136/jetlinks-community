@@ -12,6 +12,7 @@ import org.jetlinks.community.device.message.DeviceMessageConnector;
 import org.jetlinks.community.dictionary.DictionaryColumnCustomizer;
 import org.jetlinks.community.media.VideoBinding;
 import org.jetlinks.community.media.device.VideoDeviceAdapter;
+import org.jetlinks.community.topic.Topics;
 import org.jetlinks.community.rule.engine.alarm.AlarmProperties;
 import org.jetlinks.community.rule.engine.alarm.AlarmRuleHandler;
 import org.jetlinks.community.rule.engine.alarm.AlarmTarget;
@@ -148,6 +149,13 @@ class VideoAlarmIntegrationTest {
             config.setCreatorId("station");
             rules.handleAlarmConfig(config).block(WAIT);
 
+            var restored = new ArrayList<Long>();
+            var subscription = Subscription.of("observe-restore", Topics.alarmRelieve("device", "CAM-03", ALARM),
+                                               Subscription.Feature.local);
+            bus.subscribe(subscription, payload -> {
+                restored.add(((Number) payload.bodyToJson(true).get("alarmTime")).longValue());
+                return Mono.empty();
+            });
             StepVerifier.create(Flux.merge(scene(rules, "videoLost"), scene(rules, "videoRestored")))
                 .then(() -> adapter.report(cam3, "lost", "videoLost", 100).block(WAIT))
                 .assertNext(result -> assertTrigger(result, "CAM-03"))
@@ -179,6 +187,8 @@ class VideoAlarmIntegrationTest {
                 .thenCancel().verify(WAIT);
 
             assertRecords(records, AlarmRecordState.normal);
+            // 订阅者需要有效的解除事件时间，迟到的解除不能再产生一条通知。
+            assertEquals(List.of(200L), restored);
             var handled = handles.createQuery().fetch().single().block(WAIT);
             assertEquals(ALARM, handled.getAlarmId());
             assertEquals(AlarmRecordEntity.generateId("CAM-03", "device", ALARM), handled.getAlarmRecordId());

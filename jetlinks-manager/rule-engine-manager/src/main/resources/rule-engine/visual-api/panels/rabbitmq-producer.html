@@ -1,0 +1,36 @@
+<script type="text/html" data-template-name="rabbitmq-producer">
+    <div class="form-row"><label for="node-input-name">名称</label><input id="node-input-name" placeholder="写入 RabbitMQ"></div>
+    <div class="form-row"><label for="node-input-resource">资源</label><select id="node-input-resource"></select></div>
+    <div class="form-row"><label for="node-input-queue">队列</label><input id="node-input-queue"></div>
+    <div class="form-row"><label for="node-input-exchange">交换机</label><input id="node-input-exchange" placeholder="留空则使用队列"></div>
+    <div class="form-row"><label for="node-input-routingKey">路由键</label><input id="node-input-routingKey"></div>
+    <div class="form-row"><label for="node-input-send">发送内容</label><select id="node-input-send"><option value="value">当前值 value</option><option value="payload">消息体 payload</option><option value="message">全部可用字段</option><option value="template">自定义模板</option></select></div>
+    <div class="form-row"><label for="node-input-body">内容模板</label><textarea id="node-input-body" rows="3" style="width:70%;font-family:monospace" placeholder="{{value}}"></textarea></div>
+    <div class="form-row"><label for="node-input-encoding">发送编码</label><select id="node-input-encoding"><option value="text">UTF-8 文本</option><option value="base64">将 Base64 解码为字节</option><option value="hex">将十六进制解码为字节</option></select></div>
+    <div class="form-row"><label for="node-input-persistent">持久化消息</label><input type="checkbox" style="width:auto" id="node-input-persistent"></div>
+    <p class="station-hint">可通过默认交换机写入已有队列，或指定已有交换机和路由键。</p>
+</script>
+<script type="text/javascript">
+    RED.nodes.registerType('rabbitmq-producer', {
+        paletteLabel: '写入 RabbitMQ',
+        category: 'queues', color: '#ddc9ea', inputs: 1, outputs: 0, icon: 'rabbitmq.svg',
+        defaults: {
+            name: { value: '' },
+            resource: { value: '', required: true },
+            queue: { value: '', validate: function (v) { return !!(v || $('#node-input-exchange').val() || this.exchange) } },
+            exchange: { value: '' },
+            routingKey: { value: '' },
+            send: { value: 'value' },
+            body: { value: '' },
+            encoding: { value: 'text' },
+            persistent: { value: false }
+        },
+        label: function () { return this.name || '写入 RabbitMQ' },
+        oneditprepare: function () {
+            window.visualStation.defaults(this, { send: 'value', encoding: 'text' })
+            window.visualStation.transport(this)
+            window.visualStation.resource(this, 'resource')
+        }
+    })
+</script>
+<script type="text/html" data-help-name="rabbitmq-producer"><p>可通过默认交换机写入已有队列，或指定已有交换机和路由键。</p></script>

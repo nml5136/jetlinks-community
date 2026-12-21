@@ -51,7 +51,8 @@ import org.jetlinks.rule.engine.condition.supports.ScriptConditionEvaluatorStrat
 import org.jetlinks.rule.engine.condition.supports.ScriptEvaluator;
 import org.jetlinks.rule.engine.defaults.LocalScheduler;
 import org.jetlinks.rule.engine.model.DefaultRuleModelParser;
-import org.jetlinks.rule.engine.model.antv.AntVG6RuleModelParserStrategy;
+import org.jetlinks.community.rule.engine.visual.NodeRedRuleModelParserStrategy;
+import org.jetlinks.community.rule.engine.visual.VisualRunRegistry;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -70,8 +71,15 @@ public class RuleEngineConfiguration {
     }
 
     @Bean
-    public DefaultRuleModelParser defaultRuleModelParser() {
-        return new DefaultRuleModelParser();
+    public DefaultRuleModelParser defaultRuleModelParser(ObjectProvider<NodeRedRuleModelParserStrategy> strategies) {
+        DefaultRuleModelParser parser = new DefaultRuleModelParser();
+        strategies.orderedStream().forEach(strategy -> {
+            if (parser.getAllSupportFormat().contains(strategy.getFormat())) {
+                throw new IllegalStateException("重复的规则格式 " + strategy.getFormat());
+            }
+            parser.register(strategy);
+        });
+        return parser;
     }
 
     @Bean
@@ -154,7 +162,8 @@ public class RuleEngineConfiguration {
         return new SpringClusterWorker(properties.getServerId(),
                                        properties.getServerName(),
                                        eventBus,
-                                       new EventBusRuleIOManager(eventBus, evaluator, clusterManager),
+                                       new EventBusRuleIOManager(eventBus, evaluator, clusterManager,
+                                                                 context.getBeanProvider(VisualRunRegistry.class).getIfAvailable()),
                                        context);
 
     }

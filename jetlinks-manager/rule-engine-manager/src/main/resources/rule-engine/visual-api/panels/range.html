@@ -1,0 +1,36 @@
+<script type="text/html" data-template-name="range">
+    <div class="form-row"><label for="node-input-name">名称</label><input id="node-input-name" placeholder="区间换算"></div>
+    <div class="form-row"><label for="node-input-property">消息字段</label><input id="node-input-property"></div>
+    <div class="form-row"><label for="node-input-minIn">输入下限</label><input id="node-input-minIn"></div>
+    <div class="form-row"><label for="node-input-maxIn">输入上限</label><input id="node-input-maxIn"></div>
+    <div class="form-row"><label for="node-input-minOut">输出下限</label><input id="node-input-minOut"></div>
+    <div class="form-row"><label for="node-input-maxOut">输出上限</label><input id="node-input-maxOut"></div>
+    <div class="form-row"><label for="node-input-action">超出区间</label><select id="node-input-action"><option value="clamp">限制在区间内</option><option value="scale">继续换算</option><option value="roll">循环换算</option></select></div>
+    <div class="form-row"><label for="node-input-round">结果取整</label><input id="node-input-round" type="checkbox" style="width:auto"></div>
+    <p class="station-hint">对指定字段进行线性换算，支持反向区间。超出范围时可以限制、继续线性换算或循环到另一端。</p>
+</script>
+<script type="text/javascript">
+    RED.nodes.registerType('range', {
+        paletteLabel: '区间换算',
+        category: 'function', color: '#f8dfaa', inputs: 1, outputs: 1, icon: 'range.svg',
+        defaults: {
+            name: { value: '' },
+            property: { value: 'value' },
+            minIn: { value: '0' },
+            maxIn: { value: '100' },
+            minOut: { value: '0' },
+            maxOut: { value: '1' },
+            action: { value: '' },
+            round: { value: false },
+            clamp: { value: 'true' }
+        },
+        label: function () { return this.name || '区间换算' },
+        oneditprepare: function () {
+            window.visualStation.defaults(this, {property:'value', minIn:this.minin ?? '0', maxIn:this.maxin ?? '100',
+                minOut:this.minout ?? '0', maxOut:this.maxout ?? '1'})
+            $('#node-input-action').val(this.action || (String(this.clamp) === 'false' ? 'scale' : 'clamp'))
+        },
+        oneditsave: function () { this.clamp = String($('#node-input-action').val() === 'clamp') }
+    })
+</script>
+<script type="text/html" data-help-name="range"><p>对指定字段进行线性换算，支持反向区间。超出范围时可以限制、继续线性换算或循环到另一端。</p></script>

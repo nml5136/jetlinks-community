@@ -1,0 +1,27 @@
+#red-ui-header { background: #142940; border-bottom-color: #243e59; }
+#red-ui-header .red-ui-header-logo { color: #fff; font-size: 16px; }
+#red-ui-header .red-ui-header-logo img { width: 23px; height: 23px; }
+#red-ui-header #red-ui-header-button-deploy { background: #1869e1; color: white; border-radius: 4px; }
+#red-ui-header #red-ui-header-button-deploy.disabled { opacity: .65; }
+#red-ui-header .station-mode { color: #c3d4e9; line-height: 30px; padding: 0 14px !important; font-size: 13px; }
+#station-validate { height: 30px; padding: 0 15px; margin-right: 8px; background: transparent; color: #fff;
+  border: 1px solid #6a86a4; border-radius: 4px; cursor: pointer; }
+.station-notice { font: 15px system-ui; color: #27394c; text-align: center; margin-top: 28vh; }
+.station-hint { color: #536779; padding-left: 106px; font-size: 13px; line-height: 1.7; }
+.station-readonly #red-ui-palette > [inert] { display: none !important; }
+.station-readonly .red-ui-help-info-property-row { display: table-row !important; }
+.station-readonly .node-info-property-header, .station-readonly .red-ui-help-tips,
+.station-readonly #red-ui-workspace-footer { display: none !important; }
+.station-outline { height: 100%; overflow: auto; background: #fff; }
+.station-outline strong { display: block; padding: 13px 12px; border-bottom: 1px solid #e7ebef; }
+.station-outline button { width: 100%; padding: 11px 12px; background: none; border: none; color: #27394c;
+  text-align: left; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; cursor: pointer; }
+.station-outline button:hover, .station-outline button[aria-current] { background: #eaf3ff; color: #145bc1; }
+.station-branches { display: grid; gap: 6px; grid-template-columns: 32px 1fr 1fr 1.3fr 32px; align-items: center; }
+.station-branches :is(input, select) { width: 100% !important; min-width: 0; }
+.station-code { height: clamp(180px, 32vh, 385px); min-width: 0; width: 100%; margin-top: 6px; }
+.form-row textarea.station-source { font: 13px/1.6 monospace; width: 100%; resize: vertical; }
+.form-row .station-caption { color: #536779; font-size: 13px; line-height: 1.65; white-space: normal; }
+.station-columns { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0 12px; }
+.station-columns .red-ui-button { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.station-columns .red-ui-button[aria-pressed=true] { background: #e1effc; border-color: #6699cd; color: #074a8a; }

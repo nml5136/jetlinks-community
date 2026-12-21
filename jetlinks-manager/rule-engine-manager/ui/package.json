@@ -1,0 +1,13 @@
+{
+  "private": true,
+  "name": "jetlinks-community-rule-editor",
+  "version": "1.0.0",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "@node-red/editor-client": "3.0.2",
+    "diff": "8.0.3",
+    "terser": "5.44.1"
+  }
+}

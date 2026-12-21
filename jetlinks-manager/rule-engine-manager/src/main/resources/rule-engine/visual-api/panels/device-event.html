@@ -1,0 +1,17 @@
+<script type="text/html" data-template-name="device-event">
+    <div class="form-row"><label for="node-input-name">名称</label><input id="node-input-name" placeholder="设备事件"></div>
+    <div class="form-row"><label for="node-input-source">事件来源</label><select id="node-input-source"></select></div>
+    <p class="station-hint">只接收选定设备的指定事件，输出配置的单个字段。</p>
+</script>
+<script type="text/javascript">
+    RED.nodes.registerType('device-event', {
+        paletteLabel: '设备事件',
+        category: 'devices', color: '#cbe4fa', inputs: 0, outputs: 1, icon: 'feed.svg',
+        defaults: { name: { value: '' }, source: { value: '', required: true } },
+        label: function () { return this.name || '设备事件' },
+        oneditprepare: function () {
+            window.visualStation.resource(this, 'source', RED.settings.visualEvents)
+        }
+    })
+</script>
+<script type="text/html" data-help-name="device-event"><p>使用 event 读取事件标识，value 读取指定的标量，timestamp 读取源时间。未配置字段时只接受标量事件。</p></script>

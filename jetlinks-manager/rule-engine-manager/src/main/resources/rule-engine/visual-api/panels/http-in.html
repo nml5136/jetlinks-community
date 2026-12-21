@@ -1,0 +1,30 @@
+<script type="text/html" data-template-name="http in">
+    <div class="form-row"><label for="node-input-name">名称</label><input id="node-input-name" placeholder="监听 HTTP"></div>
+    <div class="form-row"><label for="node-input-resource">资源</label><select id="node-input-resource"></select></div>
+    <div class="form-row"><label for="node-input-method">请求方法</label><select id="node-input-method"><option value="GET">GET</option><option value="POST">POST</option><option value="PUT">PUT</option><option value="PATCH">PATCH</option><option value="DELETE">DELETE</option><option value="HEAD">HEAD</option><option value="OPTIONS">OPTIONS</option></select></div>
+    <div class="form-row"><label for="node-input-path">相对路径</label><input id="node-input-path"></div>
+    <div class="form-row"><label for="node-input-datatype">接收格式</label><select id="node-input-datatype"><option value="auto">自动识别数值和布尔值</option><option value="text">UTF-8 文本</option><option value="json">JSON</option><option value="base64">二进制转 Base64</option><option value="hex">二进制转十六进制</option></select></div>
+    <div class="form-row"><label for="node-input-queryKey">空正文取参</label><input id="node-input-queryKey"></div>
+    <p class="station-hint">选择已启用的 HTTP 服务器并连接响应节点。正文为空时使用指定的查询参数，正文最多 4096 字节。</p>
+</script>
+<script type="text/javascript">
+    RED.nodes.registerType('http in', {
+        paletteLabel: '监听 HTTP',
+        category: 'network', color: '#c2dce5', inputs: 0, outputs: 1, icon: 'white-globe.svg',
+        defaults: {
+            name: { value: '' },
+            resource: { value: '', required: true },
+            method: { value: 'GET', required: true },
+            path: { value: '/events', required: true },
+            datatype: { value: 'auto' },
+            queryKey: { value: 'value' }
+        },
+        label: function () { return this.name || '监听 HTTP' },
+        oneditprepare: function () {
+            window.visualStation.defaults(this, { datatype: 'auto', queryKey: 'value' })
+            window.visualStation.transport(this)
+            window.visualStation.resource(this, 'resource')
+        }
+    })
+</script>
+<script type="text/html" data-help-name="http in"><p>选择已启用的 HTTP 服务器并连接响应节点。正文为空时使用指定的查询参数，正文最多 4096 字节。</p></script>

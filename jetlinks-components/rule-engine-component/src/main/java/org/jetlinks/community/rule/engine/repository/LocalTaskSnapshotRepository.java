@@ -17,6 +17,7 @@ package org.jetlinks.community.rule.engine.repository;
 
 import org.hswebframework.ezorm.rdb.mapping.ReactiveRepository;
 import org.jetlinks.community.rule.engine.entity.TaskSnapshotEntity;
+import org.jetlinks.community.rule.engine.visual.VisualRunRegistry;
 import org.jetlinks.rule.engine.api.task.TaskSnapshot;
 import org.jetlinks.rule.engine.cluster.TaskSnapshotRepository;
 import org.reactivestreams.Publisher;
@@ -33,12 +34,17 @@ public class LocalTaskSnapshotRepository implements TaskSnapshotRepository {
         this.repository = repository;
     }
 
+    private static boolean isRestorable(TaskSnapshot snapshot) {
+        return !VisualRunRegistry.isVisual(snapshot.getJob());
+    }
+
     @Override
     public Flux<TaskSnapshot> findAllTask() {
         return repository
             .createQuery()
             .fetch()
-            .map(TaskSnapshotEntity::toSnapshot);
+            .map(TaskSnapshotEntity::toSnapshot)
+            .filter(LocalTaskSnapshotRepository::isRestorable);
     }
 
 
@@ -48,7 +54,8 @@ public class LocalTaskSnapshotRepository implements TaskSnapshotRepository {
             .createQuery()
             .where(TaskSnapshotEntity::getInstanceId, instanceId)
             .fetch()
-            .map(TaskSnapshotEntity::toSnapshot);
+            .map(TaskSnapshotEntity::toSnapshot)
+            .filter(LocalTaskSnapshotRepository::isRestorable);
     }
 
     @Override
@@ -57,7 +64,8 @@ public class LocalTaskSnapshotRepository implements TaskSnapshotRepository {
             .createQuery()
             .where(TaskSnapshotEntity::getWorkerId, workerId)
             .fetch()
-            .map(TaskSnapshotEntity::toSnapshot);
+            .map(TaskSnapshotEntity::toSnapshot)
+            .filter(LocalTaskSnapshotRepository::isRestorable);
     }
 
     @Override
@@ -66,7 +74,8 @@ public class LocalTaskSnapshotRepository implements TaskSnapshotRepository {
             .createQuery()
             .where(TaskSnapshotEntity::getSchedulerId, schedulerId)
             .fetch()
-            .map(TaskSnapshotEntity::toSnapshot);
+            .map(TaskSnapshotEntity::toSnapshot)
+            .filter(LocalTaskSnapshotRepository::isRestorable);
     }
 
     @Override
@@ -76,7 +85,8 @@ public class LocalTaskSnapshotRepository implements TaskSnapshotRepository {
             .where()
             .notIn(TaskSnapshotEntity::getSchedulerId, schedulerId)
             .fetch()
-            .map(TaskSnapshotEntity::toSnapshot);
+            .map(TaskSnapshotEntity::toSnapshot)
+            .filter(LocalTaskSnapshotRepository::isRestorable);
     }
 
     @Override
@@ -86,7 +96,8 @@ public class LocalTaskSnapshotRepository implements TaskSnapshotRepository {
             .where(TaskSnapshotEntity::getInstanceId, instanceId)
             .and(TaskSnapshotEntity::getWorkerId, workerId)
             .fetch()
-            .map(TaskSnapshotEntity::toSnapshot);
+            .map(TaskSnapshotEntity::toSnapshot)
+            .filter(LocalTaskSnapshotRepository::isRestorable);
     }
 
     @Override
@@ -96,13 +107,16 @@ public class LocalTaskSnapshotRepository implements TaskSnapshotRepository {
             .where(TaskSnapshotEntity::getInstanceId, instanceId)
             .and(TaskSnapshotEntity::getNodeId, nodeId)
             .fetch()
-            .map(TaskSnapshotEntity::toSnapshot);
+            .map(TaskSnapshotEntity::toSnapshot)
+            .filter(LocalTaskSnapshotRepository::isRestorable);
     }
 
     @Override
     public Mono<Void> saveTaskSnapshots(Publisher<TaskSnapshot> snapshots) {
         return Flux
             .from(snapshots)
+            // Visual deployments must be revalidated from the approved version on every cold start.
+            .filter(LocalTaskSnapshotRepository::isRestorable)
             .map(TaskSnapshotEntity::of)
             .buffer(200)
             .concatMap(repository::save)

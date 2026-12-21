@@ -1,0 +1,15 @@
+{
+  "page": {
+    "title": "规则设计器",
+    "favicon": "favicon.ico",
+    "tabicon": "red/images/node-red-icon-black.svg"
+  },
+  "header": {
+    "title": "规则编排",
+    "image": "red/images/station-flow.svg"
+  },
+  "asset": {
+    "red": "red/red.min.js",
+    "main": "red/main.js"
+  }
+}

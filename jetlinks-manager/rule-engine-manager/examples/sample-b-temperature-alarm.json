@@ -1,0 +1,16 @@
+{
+  "flows": [
+    { "id": "motor-test", "type": "tab", "label": "电机温升与恢复", "disabled": true },
+    { "id": "sensor", "type": "device-property", "z": "motor-test", "source": "motor",
+      "name": "M01 电机温度", "x": 130, "y": 180, "wires": [["window"]] },
+    { "id": "window", "type": "threshold-window", "z": "motor-test",
+      "name": "连续两次达标", "high": "80", "low": "75", "count": 2, "gap": 5,
+      "x": 340, "y": 180, "wires": [["hot"], ["cool"]] },
+    { "id": "hot", "type": "alarm", "z": "motor-test", "alarm": "heat", "mode": "trigger",
+      "name": "温升告警", "x": 560, "y": 130, "wires": [["send"]] },
+    { "id": "cool", "type": "alarm", "z": "motor-test", "alarm": "heat", "mode": "relieve",
+      "name": "恢复正常", "x": 560, "y": 230, "wires": [[]] },
+    { "id": "send", "type": "notify", "z": "motor-test", "channel": "shift",
+      "name": "首次告警通知", "x": 770, "y": 130, "wires": [] }
+  ]
+}

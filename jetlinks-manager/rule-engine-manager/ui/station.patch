@@ -1,0 +1,3702 @@
+--- red.js
++++ red.js
+@@ -104,57 +104,65 @@
+  * See the License for the specific language governing permissions and
+  * limitations under the License.
+  **/
+-var RED = (function() {
++var RED = (function () {
+ 
+ 
+     function loadPluginList() {
+-        loader.reportProgress(RED._("event.loadPlugins"), 10)
+-        $.ajax({
+-            headers: {
+-                "Accept":"application/json"
+-            },
+-            cache: false,
+-            url: 'plugins',
+-            success: function(data) {
+-                loader.reportProgress(RED._("event.loadPlugins"), 13)
+-                RED.i18n.loadPluginCatalogs(function() {
+-                    loadPlugins(function() {
+-                        loadNodeList();
+-                    });
+-                });
+-            }
++        RED.i18n.loadPluginCatalogs(function () {
++            loadPlugins(function () {
++                loadNodeList();
++            });
+         });
+-    }
++        // loader.reportProgress(RED._("event.loadPlugins"), 10)
++        // $.ajax({
++        //     headers: {
++        //         "Accept":"application/json"
++        //     },
++        //     cache: false,
++        //     url: 'plugins',
++        //     success: function(data) {
++        //         loader.reportProgress(RED._("event.loadPlugins"), 13)
++        //         RED.i18n.loadPluginCatalogs(function() {
++        //             loadPlugins(function() {
++        //                 loadNodeList();
++        //             });
++        //         });
++        //     }
++        // });
++    }
++
+     function loadPlugins(done) {
+-        loader.reportProgress(RED._("event.loadPlugins",{count:""}), 17)
+-        var lang = localStorage.getItem("editor-language")||RED.i18n.detectLanguage();
+-
+-        $.ajax({
+-            headers: {
+-                "Accept":"text/html",
+-                "Accept-Language": lang
+-            },
+-            cache: false,
+-            url: 'plugins',
+-            success: function(data) {
+-                var configs = data.trim().split(/(?=<!-- --- \[red-plugin:\S+\] --- -->)/);
+-                var totalCount = configs.length;
+-                var stepConfig = function() {
+-                    // loader.reportProgress(RED._("event.loadNodes",{count:(totalCount-configs.length)+"/"+totalCount}), 30 + ((totalCount-configs.length)/totalCount)*40 )
+-                    if (configs.length === 0) {
+-                        done();
+-                    } else {
+-                        var config = configs.shift();
+-                        appendPluginConfig(config,stepConfig);
+-                    }
+-                }
+-                stepConfig();
+-            }
+-        });
++        loader.reportProgress(RED._("event.loadPlugins", {count: ""}), 17)
++        var lang = localStorage.getItem("editor-language") || RED.i18n.detectLanguage();
++        done();
++        // $.ajax({
++        //     headers: {
++        //         "Accept":"text/html",
++        //         "Accept-Language": lang
++        //     },
++        //     cache: false,
++        //     url: 'plugins',
++        //     success: function(data) {
++        //         var configs = data.trim().split(/(?=<!-- --- \[red-plugin:\S+\] --- -->)/);
++        //         var totalCount = configs.length;
++        //         var stepConfig = function() {
++        //             // loader.reportProgress(RED._("event.loadNodes",{count:(totalCount-configs.length)+"/"+totalCount}), 30 + ((totalCount-configs.length)/totalCount)*40 )
++        //             if (configs.length === 0) {
++        //                 done();
++        //             } else {
++        //                 var config = configs.shift();
++        //                 appendPluginConfig(config,stepConfig);
++        //             }
++        //         }
++        //         stepConfig();
++        //     }
++        // });
+     }
+ 
+     function appendConfig(config, moduleIdMatch, targetContainer, done) {
+-        done = done || function(){};
++
++        done = done || function () {
++        };
+         var moduleId;
+         if (moduleIdMatch) {
+             moduleId = moduleIdMatch[1];
+@@ -164,15 +172,15 @@
+         }
+         try {
+             var hasDeferred = false;
+-            var nodeConfigEls = $("<div>"+config+"</div>");
++            var nodeConfigEls = $("<div>" + config + "</div>");
+             var scripts = nodeConfigEls.find("script");
+             var scriptCount = scripts.length;
+-            scripts.each(function(i,el) {
++            scripts.each(function (i, el) {
+                 var srcUrl = $(el).attr('src');
+                 if (srcUrl && !/^\s*(https?:|\/|\.)/.test(srcUrl)) {
+                     $(el).remove();
+                     var newScript = document.createElement("script");
+-                    newScript.onload = function() {
++                    newScript.onload = function () {
+                         scriptCount--;
+                         if (scriptCount === 0) {
+                             $(targetContainer).append(nodeConfigEls);
+@@ -184,7 +192,7 @@
+                         newScript.type = "module";
+                     }
+                     $(targetContainer).append(newScript);
+-                    newScript.src = RED.settings.apiRootUrl+srcUrl;
++                    newScript.src = RED.settings.apiRootUrl + srcUrl;
+                     hasDeferred = true;
+                 } else {
+                     if (/\/ace.js$/.test(srcUrl) || /\/ext-language_tools.js$/.test(srcUrl)) {
+@@ -192,7 +200,7 @@
+                         // break the version of ace included in the editor.
+                         // At the time of commit, the contrib-python nodes did this.
+                         // This is a crude fix until the python nodes are fixed.
+-                        console.warn("Blocked attempt to load",srcUrl,"by",moduleId)
++                        console.warn("Blocked attempt to load", srcUrl, "by", moduleId)
+                         $(el).remove();
+                     }
+                     scriptCount--;
+@@ -203,17 +211,18 @@
+                 delete RED._loadingModule;
+                 done();
+             }
+-        } catch(err) {
+-            RED.notify(RED._("notification.errors.failedToAppendNode",{module:moduleId, error:err.toString()}),{
++        } catch (err) {
++            RED.notify(RED._("notification.errors.failedToAppendNode", {module: moduleId, error: err.toString()}), {
+                 type: "error",
+                 timeout: 10000
+             });
+-            console.log("["+moduleId+"] "+err.toString());
++            console.log("[" + moduleId + "] " + err.toString());
+             delete RED._loadingModule;
+             done();
+         }
+     }
+-    function appendPluginConfig(pluginConfig,done) {
++
++    function appendPluginConfig(pluginConfig, done) {
+         appendConfig(
+             pluginConfig,
+             /<!-- --- \[red-plugin:(\S+)\] --- -->/.exec(pluginConfig.trim()),
+@@ -222,7 +231,7 @@
+         );
+     }
+ 
+-    function appendNodeConfig(nodeConfig,done) {
++    function appendNodeConfig(nodeConfig, done) {
+         appendConfig(
+             nodeConfig,
+             /<!-- --- \[red-module:(\S+)\] --- -->/.exec(nodeConfig.trim()),
+@@ -235,68 +244,70 @@
+         loader.reportProgress(RED._("event.loadPalette"), 20)
+         $.ajax({
+             headers: {
+-                "Accept":"application/json"
++                "Accept": "application/json"
+             },
+             cache: false,
+             url: 'nodes',
+-            success: function(data) {
++            success: function (data) {
+                 RED.nodes.setNodeList(data);
+                 loader.reportProgress(RED._("event.loadNodeCatalogs"), 25)
+-                RED.i18n.loadNodeCatalogs(function() {
++                RED.i18n.loadNodeCatalogs(function () {
+                     loadIconList(loadNodes);
+                 });
+             }
+-        });
++        })
++            .fail(handleLoadError);;
+     }
+ 
+     function loadIconList(done) {
+         $.ajax({
+             headers: {
+-                "Accept":"application/json"
++                "Accept": "application/json"
+             },
+             cache: false,
+             url: 'icons',
+-            success: function(data) {
++            success: function (data) {
+                 RED.nodes.setIconSets(data);
+                 if (done) {
+                     done();
+                 }
+             }
+-        });
++        })
++            .fail(handleLoadError);;
+     }
+ 
+     function loadNodes() {
+-        loader.reportProgress(RED._("event.loadNodes",{count:""}), 30)
+-        var lang = localStorage.getItem("editor-language")||RED.i18n.detectLanguage();
++        loader.reportProgress(RED._("event.loadNodes", {count: ""}), 30)
++        var lang = localStorage.getItem("editor-language") || RED.i18n.detectLanguage();
+ 
+         $.ajax({
+             headers: {
+-                "Accept":"text/html",
++                "Accept": "text/html",
+                 "Accept-Language": lang
+             },
+             cache: false,
+             url: 'nodes',
+-            success: function(data) {
++            success: function (data) {
+                 var configs = data.trim().split(/(?=<!-- --- \[red-module:\S+\] --- -->)/);
+                 var totalCount = configs.length;
+ 
+-                var stepConfig = function() {
+-                    loader.reportProgress(RED._("event.loadNodes",{count:(totalCount-configs.length)+"/"+totalCount}), 30 + ((totalCount-configs.length)/totalCount)*40 )
++                var stepConfig = function () {
++                    loader.reportProgress(RED._("event.loadNodes", {count: (totalCount - configs.length) + "/" + totalCount}), 30 + ((totalCount - configs.length) / totalCount) * 40)
+ 
+                     if (configs.length === 0) {
+                         $("#red-ui-editor").i18n();
+                         $("#red-ui-palette > .red-ui-palette-spinner").hide();
+                         $(".red-ui-palette-scroll").removeClass("hide");
+                         $("#red-ui-palette-search").removeClass("hide");
+-                        if (RED.settings.theme("projects.enabled",false)) {
+-                            RED.projects.refresh(function(activeProject) {
+-                                loadFlows(function() {
++                        if (RED.settings.theme("projects.enabled", false)) {
++                            RED.projects.refresh(function (activeProject) {
++                                loadFlows(function () {
+                                     RED.sidebar.info.refresh()
+                                     var showProjectWelcome = false;
+                                     if (!activeProject) {
+                                         // Projects enabled but no active project
+-                                        RED.menu.setDisabled('menu-item-projects-open',true);
+-                                        RED.menu.setDisabled('menu-item-projects-settings',true);
++                                        RED.menu.setDisabled('menu-item-projects-open', true);
++                                        RED.menu.setDisabled('menu-item-projects-settings', true);
+                                         if (activeProject === false) {
+                                             // User previously decline the migration to projects.
+                                         } else { // null/undefined
+@@ -307,7 +318,7 @@
+                                 });
+                             });
+                         } else {
+-                            loadFlows(function() {
++                            loadFlows(function () {
+                                 // Projects disabled by the user
+                                 RED.sidebar.info.refresh()
+                                 completeLoad();
+@@ -315,36 +326,35 @@
+                         }
+                     } else {
+                         var config = configs.shift();
+-                        appendNodeConfig(config,stepConfig);
++                        appendNodeConfig(config, stepConfig);
+                     }
+                 }
+                 stepConfig();
+             }
+-        });
++        })
++            .fail(handleLoadError);
+     }
+ 
+     function loadFlows(done) {
+-        loader.reportProgress(RED._("event.loadFlows"),80 )
++        loader.reportProgress(RED._("event.loadFlows"), 80)
++        var id = RED.settings.visualFlowId;
+         $.ajax({
+             headers: {
+-                "Accept":"application/json",
++                "Accept": "application/json",
+             },
+             cache: false,
+-            url: 'flows',
+-            success: function(nodes) {
++            url: 'flows?id=' + encodeURIComponent(id) + (RED.settings.visualPublished ? '&view=published' : ''),
++            success: function (nodes) {
+                 if (nodes) {
+-                    var currentHash = window.location.hash;
+                     RED.nodes.version(nodes.rev);
+-                    loader.reportProgress(RED._("event.importFlows"),90 )
++                    loader.reportProgress(RED._("event.importFlows"), 90)
+                     try {
+                         RED.nodes.import(nodes.flows);
+                         RED.nodes.dirty(false);
+                         RED.view.redraw(true);
+-                        if (/^#flow\/.+$/.test(currentHash)) {
+-                            RED.workspaces.show(currentHash.substring(6),true);
+-                        }
++                        RED.workspaces.show(id, true);
+                         if (RED.workspaces.count() > 0) {
+-                            const hiddenTabs = JSON.parse(RED.settings.getLocal("hiddenTabs")||"{}");
++                            const hiddenTabs = JSON.parse(RED.settings.getLocal("hiddenTabs") || "{}");
+                             const workspaces = RED.nodes.getWorkspaceOrder();
+                             if (RED.workspaces.active() === 0) {
+                                 for (let index = 0; index < workspaces.length; index++) {
+@@ -359,7 +369,7 @@
+                                 RED.workspaces.show(workspaces[0]);
+                             }
+                         }
+-                    } catch(err) {
++                    } catch (err) {
+                         console.warn(err);
+                         RED.notify(
+                             RED._("event.importError", {message: err.message}),
+@@ -372,12 +382,25 @@
+                 }
+                 done();
+             }
+-        });
++        }).fail(handleLoadError);
++    }
++
++    function handleLoadError(xhr,status,err){
++        var msg;
++        try {
++            msg = JSON.parse(xhr.responseText).message || xhr.responseText;
++        } catch (e) {
++        }
++       var opt = $(".red-ui-loading-bar-label")
++            .css("color","red")
++           .text();
++
++        loader.reportProgress(opt +RED._("common.label.failed")+":"+msg, -1)
+     }
+ 
+     function completeLoad(showProjectWelcome) {
+         var persistentNotifications = {};
+-        RED.comms.subscribe("notification/#",function(topic,msg) {
++        RED.comms.subscribe("notification/#", function (topic, msg) {
+             var parts = topic.split("/");
+             var notificationId = parts[1];
+             if (notificationId === "runtime-deploy") {
+@@ -397,8 +420,8 @@
+                 RED.nodes.clear();
+                 RED.history.clear();
+                 RED.view.redraw(true);
+-                RED.projects.refresh(function() {
+-                    loadFlows(function() {
++                RED.projects.refresh(function () {
++                    loadFlows(function () {
+                         var project = RED.projects.getActiveProject();
+                         var message = {
+                             "change-branch": RED._("notification.project.change-branch", {project: project.git.branches.local}),
+@@ -412,6 +435,8 @@
+                         loader.end()
+                         RED.notify($("<p>").text(message));
+                         RED.sidebar.info.refresh()
++                        RED.menu.setDisabled('menu-item-projects-open', false);
++                        RED.menu.setDisabled('menu-item-projects-settings', false);
+                     });
+                 });
+                 return;
+@@ -419,7 +444,7 @@
+ 
+             if (msg.text) {
+                 msg.default = msg.text;
+-                var text = RED._(msg.text,msg);
++                var text = RED._(msg.text, msg);
+                 var options = {
+                     type: msg.type,
+                     fixed: msg.timeout === undefined,
+@@ -431,18 +456,18 @@
+                         options.buttons = [
+                             {
+                                 text: RED._("common.label.close"),
+-                                click: function() {
++                                click: function () {
+                                     persistentNotifications[notificationId].hideNotification();
+                                 }
+                             }
+                         ]
+                     } else if (msg.error === "missing-types") {
+-                        text+="<ul><li>"+msg.types.map(RED.utils.sanitize).join("</li><li>")+"</li></ul>";
++                        text += "<ul><li>" + msg.types.map(RED.utils.sanitize).join("</li><li>") + "</li></ul>";
+                         if (!!RED.projects.getActiveProject()) {
+                             options.buttons = [
+                                 {
+                                     text: RED._("notification.label.manage-project-dep"),
+-                                    click: function() {
++                                    click: function () {
+                                         persistentNotifications[notificationId].hideNotification();
+                                         RED.projects.settings.show('deps');
+                                     }
+@@ -454,37 +479,39 @@
+                                 {
+                                     text: RED._("notification.label.unknownNodesButton"),
+                                     class: "pull-left",
+-                                    click: function() {
++                                    click: function () {
+                                         RED.actions.invoke("core:search", "type:unknown ");
+                                     }
+                                 },
+                                 {
+                                     class: "primary",
+                                     text: RED._("common.label.close"),
+-                                    click: function() {
++                                    click: function () {
+                                         persistentNotifications[notificationId].hideNotification();
+                                     }
+                                 }
+                             ]
+                         }
+                     } else if (msg.error === "missing-modules") {
+-                        text+="<ul><li>"+msg.modules.map(function(m) { return RED.utils.sanitize(m.module)+(m.error?(" - <small>"+RED.utils.sanitize(""+m.error)+"</small>"):"")}).join("</li><li>")+"</li></ul>";
++                        text += "<ul><li>" + msg.modules.map(function (m) {
++                            return RED.utils.sanitize(m.module) + (m.error ? (" - <small>" + RED.utils.sanitize("" + m.error) + "</small>") : "")
++                        }).join("</li><li>") + "</li></ul>";
+                         options.buttons = [
+                             {
+                                 text: RED._("common.label.close"),
+-                                click: function() {
++                                click: function () {
+                                     persistentNotifications[notificationId].hideNotification();
+                                 }
+                             }
+                         ]
+                     } else if (msg.error === "credentials_load_failed") {
+-                        if (RED.settings.theme("projects.enabled",false)) {
++                        if (RED.settings.theme("projects.enabled", false)) {
+                             // projects enabled
+                             if (RED.user.hasPermission("projects.write")) {
+                                 options.buttons = [
+                                     {
+                                         text: RED._("notification.project.setupCredentials"),
+-                                        click: function() {
++                                        click: function () {
+                                             persistentNotifications[notificationId].hideNotification();
+                                             RED.projects.showCredentialsPrompt();
+                                         }
+@@ -495,7 +522,7 @@
+                             options.buttons = [
+                                 {
+                                     text: RED._("common.label.close"),
+-                                    click: function() {
++                                    click: function () {
+                                         persistentNotifications[notificationId].hideNotification();
+                                     }
+                                 }
+@@ -506,7 +533,7 @@
+                             options.buttons = [
+                                 {
+                                     text: RED._("notification.project.setupProjectFiles"),
+-                                    click: function() {
++                                    click: function () {
+                                         persistentNotifications[notificationId].hideNotification();
+                                         RED.projects.showFilesPrompt();
+                                     }
+@@ -518,7 +545,7 @@
+                             options.buttons = [
+                                 {
+                                     text: RED._("notification.project.setupProjectFiles"),
+-                                    click: function() {
++                                    click: function () {
+                                         persistentNotifications[notificationId].hideNotification();
+                                         RED.projects.showFilesPrompt();
+                                     }
+@@ -530,13 +557,13 @@
+                             options.buttons = [
+                                 {
+                                     text: RED._("notification.project.no"),
+-                                    click: function() {
++                                    click: function () {
+                                         persistentNotifications[notificationId].hideNotification();
+                                     }
+                                 },
+                                 {
+                                     text: RED._("notification.project.createDefault"),
+-                                    click: function() {
++                                    click: function () {
+                                         persistentNotifications[notificationId].hideNotification();
+                                         RED.projects.createDefaultFileSet();
+                                     }
+@@ -550,7 +577,7 @@
+                             options.buttons = [
+                                 {
+                                     text: RED._("notification.project.mergeConflict"),
+-                                    click: function() {
++                                    click: function () {
+                                         persistentNotifications[notificationId].hideNotification();
+                                         RED.sidebar.versionControl.showLocalChanges();
+                                     }
+@@ -560,24 +587,24 @@
+                     }
+                 }
+                 if (!persistentNotifications.hasOwnProperty(notificationId)) {
+-                    persistentNotifications[notificationId] = RED.notify(text,options);
++                    persistentNotifications[notificationId] = RED.notify(text, options);
+                 } else {
+-                    persistentNotifications[notificationId].update(text,options);
++                    persistentNotifications[notificationId].update(text, options);
+                 }
+             } else if (persistentNotifications.hasOwnProperty(notificationId)) {
+                 persistentNotifications[notificationId].close();
+                 delete persistentNotifications[notificationId];
+             }
+             if (notificationId === 'runtime-state') {
+-                RED.events.emit("runtime-state",msg);
++                RED.events.emit("runtime-state", msg);
+             }
+         });
+-        RED.comms.subscribe("status/#",function(topic,msg) {
++        RED.comms.subscribe("status/#", function (topic, msg) {
+             var parts = topic.split("/");
+             var node = RED.nodes.node(parts[1]);
+             if (node) {
+                 if (msg.hasOwnProperty("text") && msg.text !== null && /^[@a-zA-Z]/.test(msg.text)) {
+-                    msg.text = node._(msg.text.toString(),{defaultValue:msg.text.toString()});
++                    msg.text = node._(msg.text.toString(), {defaultValue: msg.text.toString()});
+                 }
+                 node.status = msg;
+                 node.dirtyStatus = true;
+@@ -585,69 +612,69 @@
+                 RED.view.redrawStatus(node);
+             }
+         });
+-        RED.comms.subscribe("notification/node/#",function(topic,msg) {
+-            var i,m;
++        RED.comms.subscribe("notification/node/#", function (topic, msg) {
++            var i, m;
+             var typeList;
+             var info;
+             if (topic == "notification/node/added") {
+-                RED.settings.refreshSettings(function(err, data) {
++                RED.settings.refreshSettings(function (err, data) {
+                     var addedTypes = [];
+-                    msg.forEach(function(m) {
++                    msg.forEach(function (m) {
+                         var id = m.id;
+                         RED.nodes.addNodeSet(m);
+                         addedTypes = addedTypes.concat(m.types);
+-                        RED.i18n.loadNodeCatalog(id, function() {
+-                            var lang = localStorage.getItem("editor-language")||RED.i18n.detectLanguage();
++                        RED.i18n.loadNodeCatalog(id, function () {
++                            var lang = localStorage.getItem("editor-language") || RED.i18n.detectLanguage();
+                             $.ajax({
+                                 headers: {
+-                                    "Accept":"text/html",
++                                    "Accept": "text/html",
+                                     "Accept-Language": lang
+                                 },
+                                 cache: false,
+-                                url: 'nodes/'+id,
+-                                success: function(data) {
++                                url: 'nodes/' + id,
++                                success: function (data) {
+                                     appendNodeConfig(data);
+                                 }
+                             });
+                         });
+                     });
+                     if (addedTypes.length) {
+-                        typeList = "<ul><li>"+addedTypes.map(RED.utils.sanitize).join("</li><li>")+"</li></ul>";
+-                        RED.notify(RED._("palette.event.nodeAdded", {count:addedTypes.length})+typeList,"success");
++                        typeList = "<ul><li>" + addedTypes.map(RED.utils.sanitize).join("</li><li>") + "</li></ul>";
++                        RED.notify(RED._("palette.event.nodeAdded", {count: addedTypes.length}) + typeList, "success");
+                     }
+                     loadIconList();
+                 })
+             } else if (topic == "notification/node/removed") {
+-                for (i=0;i<msg.length;i++) {
++                for (i = 0; i < msg.length; i++) {
+                     m = msg[i];
+                     info = RED.nodes.removeNodeSet(m.id);
+                     if (info.added) {
+-                        typeList = "<ul><li>"+m.types.map(RED.utils.sanitize).join("</li><li>")+"</li></ul>";
+-                        RED.notify(RED._("palette.event.nodeRemoved", {count:m.types.length})+typeList,"success");
++                        typeList = "<ul><li>" + m.types.map(RED.utils.sanitize).join("</li><li>") + "</li></ul>";
++                        RED.notify(RED._("palette.event.nodeRemoved", {count: m.types.length}) + typeList, "success");
+                     }
+                 }
+                 loadIconList();
+             } else if (topic == "notification/node/enabled") {
+                 if (msg.types) {
+-                    RED.settings.refreshSettings(function(err, data) {
++                    RED.settings.refreshSettings(function (err, data) {
+                         info = RED.nodes.getNodeSet(msg.id);
+                         if (info.added) {
+                             RED.nodes.enableNodeSet(msg.id);
+-                            typeList = "<ul><li>"+msg.types.map(RED.utils.sanitize).join("</li><li>")+"</li></ul>";
+-                            RED.notify(RED._("palette.event.nodeEnabled", {count:msg.types.length})+typeList,"success");
++                            typeList = "<ul><li>" + msg.types.map(RED.utils.sanitize).join("</li><li>") + "</li></ul>";
++                            RED.notify(RED._("palette.event.nodeEnabled", {count: msg.types.length}) + typeList, "success");
+                         } else {
+-                            var lang = localStorage.getItem("editor-language")||RED.i18n.detectLanguage();
++                            var lang = localStorage.getItem("editor-language") || RED.i18n.detectLanguage();
+                             $.ajax({
+                                 headers: {
+-                                    "Accept":"text/html",
++                                    "Accept": "text/html",
+                                     "Accept-Language": lang
+                                 },
+                                 cache: false,
+-                                url: 'nodes/'+msg.id,
+-                                success: function(data) {
++                                url: 'nodes/' + msg.id,
++                                success: function (data) {
+                                     appendNodeConfig(data);
+-                                    typeList = "<ul><li>"+msg.types.map(RED.utils.sanitize).join("</li><li>")+"</li></ul>";
+-                                    RED.notify(RED._("palette.event.nodeAdded", {count:msg.types.length})+typeList,"success");
++                                    typeList = "<ul><li>" + msg.types.map(RED.utils.sanitize).join("</li><li>") + "</li></ul>";
++                                    RED.notify(RED._("palette.event.nodeAdded", {count: msg.types.length}) + typeList, "success");
+                                 }
+                             });
+                         }
+@@ -656,31 +683,32 @@
+             } else if (topic == "notification/node/disabled") {
+                 if (msg.types) {
+                     RED.nodes.disableNodeSet(msg.id);
+-                    typeList = "<ul><li>"+msg.types.map(RED.utils.sanitize).join("</li><li>")+"</li></ul>";
+-                    RED.notify(RED._("palette.event.nodeDisabled", {count:msg.types.length})+typeList,"success");
++                    typeList = "<ul><li>" + msg.types.map(RED.utils.sanitize).join("</li><li>") + "</li></ul>";
++                    RED.notify(RED._("palette.event.nodeDisabled", {count: msg.types.length}) + typeList, "success");
+                 }
+             } else if (topic == "notification/node/upgraded") {
+-                RED.notify(RED._("palette.event.nodeUpgraded", {module:msg.module,version:msg.version}),"success");
+-                RED.nodes.registry.setModulePendingUpdated(msg.module,msg.version);
++                RED.notify(RED._("palette.event.nodeUpgraded", {module: msg.module, version: msg.version}), "success");
++                RED.nodes.registry.setModulePendingUpdated(msg.module, msg.version);
+             }
+         });
+-        RED.comms.subscribe("event-log/#", function(topic,payload) {
++        RED.comms.subscribe("event-log/#", function (topic, payload) {
+             var id = topic.substring(9);
+-            RED.eventLog.log(id,payload);
++            RED.eventLog.log(id, payload);
+         });
+ 
+         $(".red-ui-header-toolbar").show();
+ 
+         RED.sidebar.show(":first", true);
+-
+-        setTimeout(function() {
++        window.visualStation.ready();
++
++        setTimeout(function () {
+             loader.end();
+-            checkFirstRun(function() {
++            checkFirstRun(function () {
+                 if (showProjectWelcome) {
+                     RED.projects.showStartup();
+                 }
+             });
+-        },100);
++        }, 100);
+     }
+ 
+     function checkFirstRun(done) {
+@@ -697,107 +725,129 @@
+ 
+     function buildMainMenu() {
+         var menuOptions = [];
+-        if (RED.settings.theme("projects.enabled",false)) {
+-            menuOptions.push({id:"menu-item-projects-menu",label:RED._("menu.label.projects"),options:[
+-                {id:"menu-item-projects-new",label:RED._("menu.label.projects-new"),disabled:false,onselect:"core:new-project"},
+-                {id:"menu-item-projects-open",label:RED._("menu.label.projects-open"),disabled:false,onselect:"core:open-project"},
+-                {id:"menu-item-projects-settings",label:RED._("menu.label.projects-settings"),disabled:false,onselect:"core:show-project-settings"}
+-            ]});
+-        }
+-        menuOptions.push({id:"menu-item-edit-menu", label:RED._("menu.label.edit"), options: [
+-            {id: "menu-item-edit-undo", label:RED._("keyboard.undoChange"), disabled: true, onselect: "core:undo"},
+-            {id: "menu-item-edit-redo", label:RED._("keyboard.redoChange"), disabled: true, onselect: "core:redo"},
+-            null,
+-            {id: "menu-item-edit-cut", label:RED._("keyboard.cutNode"), onselect: "core:cut-selection-to-internal-clipboard"},
+-            {id: "menu-item-edit-copy", label:RED._("keyboard.copyNode"), onselect: "core:copy-selection-to-internal-clipboard"},
+-            {id: "menu-item-edit-paste", label:RED._("keyboard.pasteNode"), disabled: true, onselect: "core:paste-from-internal-clipboard"},
+-            null,
+-            {id: "menu-item-edit-copy-group-style", label:RED._("keyboard.copyGroupStyle"), onselect: "core:copy-group-style"},
+-            {id: "menu-item-edit-paste-group-style", label:RED._("keyboard.pasteGroupStyle"), disabled: true, onselect: "core:paste-group-style"},
+-            null,
+-            {id: "menu-item-edit-select-all", label:RED._("keyboard.selectAll"), onselect: "core:select-all-nodes"},
+-            {id: "menu-item-edit-select-connected", label:RED._("keyboard.selectAllConnected"), onselect: "core:select-connected-nodes"},
+-            {id: "menu-item-edit-select-none", label:RED._("keyboard.selectNone"), onselect: "core:select-none"},
+-            null,
+-            {id: "menu-item-edit-split-wire-with-links", label:RED._("keyboard.splitWireWithLinks"), onselect: "core:split-wire-with-link-nodes"},
+-
+-        ]});
+-
+-        menuOptions.push({id:"menu-item-view-menu",label:RED._("menu.label.view.view"),options:[
+-            {id:"menu-item-palette",label:RED._("menu.label.palette.show"),toggle:true,onselect:"core:toggle-palette", selected: true},
+-            {id:"menu-item-sidebar",label:RED._("menu.label.sidebar.show"),toggle:true,onselect:"core:toggle-sidebar", selected: true},
+-            {id:"menu-item-event-log",label:RED._("eventLog.title"),onselect:"core:show-event-log"},
+-            {id:"menu-item-action-list",label:RED._("keyboard.actionList"),onselect:"core:show-action-list"},
+-            null
+-        ]});
+-
+-        menuOptions.push({id:"menu-item-arrange-menu", label:RED._("menu.label.arrange"), options: [
+-            {id: "menu-item-view-tools-move-to-back", label:RED._("menu.label.moveToBack"), disabled: true, onselect: "core:move-selection-to-back"},
+-            {id: "menu-item-view-tools-move-to-front", label:RED._("menu.label.moveToFront"), disabled: true, onselect: "core:move-selection-to-front"},
+-            {id: "menu-item-view-tools-move-backwards", label:RED._("menu.label.moveBackwards"), disabled: true, onselect: "core:move-selection-backwards"},
+-            {id: "menu-item-view-tools-move-forwards", label:RED._("menu.label.moveForwards"), disabled: true, onselect: "core:move-selection-forwards"},
+-            null,
+-            {id: "menu-item-view-tools-align-left", label:RED._("menu.label.alignLeft"), disabled: true, onselect: "core:align-selection-to-left"},
+-            {id: "menu-item-view-tools-align-center", label:RED._("menu.label.alignCenter"), disabled: true, onselect: "core:align-selection-to-center"},
+-            {id: "menu-item-view-tools-align-right", label:RED._("menu.label.alignRight"), disabled: true, onselect: "core:align-selection-to-right"},
+-            null,
+-            {id: "menu-item-view-tools-align-top", label:RED._("menu.label.alignTop"), disabled: true, onselect: "core:align-selection-to-top"},
+-            {id: "menu-item-view-tools-align-middle", label:RED._("menu.label.alignMiddle"), disabled: true, onselect: "core:align-selection-to-middle"},
+-            {id: "menu-item-view-tools-align-bottom", label:RED._("menu.label.alignBottom"), disabled: true, onselect: "core:align-selection-to-bottom"},
+-            null,
+-            {id: "menu-item-view-tools-distribute-horizontally", label:RED._("menu.label.distributeHorizontally"), disabled: true, onselect: "core:distribute-selection-horizontally"},
+-            {id: "menu-item-view-tools-distribute-veritcally", label:RED._("menu.label.distributeVertically"), disabled: true, onselect: "core:distribute-selection-vertically"}
+-        ]});
+-
++        // if (RED.settings.theme("projects.enabled",false)) {
++        //     menuOptions.push({id:"menu-item-projects-menu",label:RED._("menu.label.projects"),options:[
++        //         {id:"menu-item-projects-new",label:RED._("menu.label.projects-new"),disabled:false,onselect:"core:new-project"},
++        //         {id:"menu-item-projects-open",label:RED._("menu.label.projects-open"),disabled:false,onselect:"core:open-project"},
++        //         {id:"menu-item-projects-settings",label:RED._("menu.label.projects-settings"),disabled:false,onselect:"core:show-project-settings"}
++        //     ]});
++        // }
++        // menuOptions.push({id:"menu-item-edit-menu", label:RED._("menu.label.edit"), options: [
++        //     {id: "menu-item-edit-undo", label:RED._("keyboard.undoChange"), disabled: true, onselect: "core:undo"},
++        //     {id: "menu-item-edit-redo", label:RED._("keyboard.redoChange"), disabled: true, onselect: "core:redo"},
++        //     null,
++        //     {id: "menu-item-edit-cut", label:RED._("keyboard.cutNode"), onselect: "core:cut-selection-to-internal-clipboard"},
++        //     {id: "menu-item-edit-copy", label:RED._("keyboard.copyNode"), onselect: "core:copy-selection-to-internal-clipboard"},
++        //     {id: "menu-item-edit-paste", label:RED._("keyboard.pasteNode"), disabled: true, onselect: "core:paste-from-internal-clipboard"},
++        //     null,
++        //     {id: "menu-item-edit-copy-group-style", label:RED._("keyboard.copyGroupStyle"), onselect: "core:copy-group-style"},
++        //     {id: "menu-item-edit-paste-group-style", label:RED._("keyboard.pasteGroupStyle"), disabled: true, onselect: "core:paste-group-style"},
++        //     null,
++        //     {id: "menu-item-edit-select-all", label:RED._("keyboard.selectAll"), onselect: "core:select-all-nodes"},
++        //     {id: "menu-item-edit-select-connected", label:RED._("keyboard.selectAllConnected"), onselect: "core:select-connected-nodes"},
++        //     {id: "menu-item-edit-select-none", label:RED._("keyboard.selectNone"), onselect: "core:select-none"},
++        //     null,
++        //     {id: "menu-item-edit-split-wire-with-links", label:RED._("keyboard.splitWireWithLinks"), onselect: "core:split-wire-with-link-nodes"},
++        //
++        // ]});
++
++        menuOptions.push({
++            id: "menu-item-view-menu", label: RED._("menu.label.view.view"), options: [
++                {
++                    id: "menu-item-palette",
++                    label: RED._("menu.label.palette.show"),
++                    toggle: true,
++                    onselect: "core:toggle-palette",
++                    selected: true
++                },
++                {
++                    id: "menu-item-sidebar",
++                    label: RED._("menu.label.sidebar.show"),
++                    toggle: true,
++                    onselect: "core:toggle-sidebar",
++                    selected: true
++                }
++                // {id:"menu-item-event-log",label:RED._("eventLog.title"),onselect:"core:show-event-log"},
++                // {id:"menu-item-action-list",label:RED._("keyboard.actionList"),onselect:"core:show-action-list"},
++                //  null
++            ]
++        });
++
++        // menuOptions.push({id:"menu-item-arrange-menu", label:RED._("menu.label.arrange"), options: [
++        //     {id: "menu-item-view-tools-move-to-back", label:RED._("menu.label.moveToBack"), disabled: true, onselect: "core:move-selection-to-back"},
++        //     {id: "menu-item-view-tools-move-to-front", label:RED._("menu.label.moveToFront"), disabled: true, onselect: "core:move-selection-to-front"},
++        //     {id: "menu-item-view-tools-move-backwards", label:RED._("menu.label.moveBackwards"), disabled: true, onselect: "core:move-selection-backwards"},
++        //     {id: "menu-item-view-tools-move-forwards", label:RED._("menu.label.moveForwards"), disabled: true, onselect: "core:move-selection-forwards"},
++        //     null,
++        //     {id: "menu-item-view-tools-align-left", label:RED._("menu.label.alignLeft"), disabled: true, onselect: "core:align-selection-to-left"},
++        //     {id: "menu-item-view-tools-align-center", label:RED._("menu.label.alignCenter"), disabled: true, onselect: "core:align-selection-to-center"},
++        //     {id: "menu-item-view-tools-align-right", label:RED._("menu.label.alignRight"), disabled: true, onselect: "core:align-selection-to-right"},
++        //     null,
++        //     {id: "menu-item-view-tools-align-top", label:RED._("menu.label.alignTop"), disabled: true, onselect: "core:align-selection-to-top"},
++        //     {id: "menu-item-view-tools-align-middle", label:RED._("menu.label.alignMiddle"), disabled: true, onselect: "core:align-selection-to-middle"},
++        //     {id: "menu-item-view-tools-align-bottom", label:RED._("menu.label.alignBottom"), disabled: true, onselect: "core:align-selection-to-bottom"},
++        //     null,
++        //     {id: "menu-item-view-tools-distribute-horizontally", label:RED._("menu.label.distributeHorizontally"), disabled: true, onselect: "core:distribute-selection-horizontally"},
++        //     {id: "menu-item-view-tools-distribute-veritcally", label:RED._("menu.label.distributeVertically"), disabled: true, onselect: "core:distribute-selection-vertically"}
++        // ]});
++        //
+         menuOptions.push(null);
+         if (RED.settings.theme("menu.menu-item-import-library", true)) {
+-            menuOptions.push({id: "menu-item-import", label: RED._("menu.label.import"), onselect: "core:show-import-dialog"});
++            menuOptions.push({
++                id: "menu-item-import",
++                label: RED._("menu.label.import"),
++                onselect: "core:show-import-dialog"
++            });
+         }
+         if (RED.settings.theme("menu.menu-item-export-library", true)) {
+-            menuOptions.push({id: "menu-item-export", label: RED._("menu.label.export"), onselect: "core:show-export-dialog"});
+-        }
+-        menuOptions.push(null);
+-        menuOptions.push({id:"menu-item-search",label:RED._("menu.label.search"),onselect:"core:search"});
+-        menuOptions.push(null);
+-        menuOptions.push({id:"menu-item-config-nodes",label:RED._("menu.label.displayConfig"),onselect:"core:show-config-tab"});
+-        menuOptions.push({id:"menu-item-workspace",label:RED._("menu.label.flows"),options:[
+-            {id:"menu-item-workspace-add",label:RED._("menu.label.add"),onselect:"core:add-flow"},
+-            {id:"menu-item-workspace-edit",label:RED._("menu.label.rename"),onselect:"core:edit-flow"},
+-            {id:"menu-item-workspace-delete",label:RED._("menu.label.delete"),onselect:"core:remove-flow"}
+-        ]});
+-        menuOptions.push({id:"menu-item-subflow",label:RED._("menu.label.subflows"), options: [
+-            {id:"menu-item-subflow-create",label:RED._("menu.label.createSubflow"),onselect:"core:create-subflow"},
+-            {id:"menu-item-subflow-convert",label:RED._("menu.label.selectionToSubflow"),disabled:true,onselect:"core:convert-to-subflow"},
+-        ]});
+-        menuOptions.push({id:"menu-item-group",label:RED._("menu.label.groups"), options: [
+-            {id:"menu-item-group-group",label:RED._("menu.label.groupSelection"),disabled:true,onselect:"core:group-selection"},
+-            {id:"menu-item-group-ungroup",label:RED._("menu.label.ungroupSelection"),disabled:true,onselect:"core:ungroup-selection"},
+-            null,
+-            {id:"menu-item-group-merge",label:RED._("menu.label.groupMergeSelection"),disabled:true,onselect:"core:merge-selection-to-group"},
+-            {id:"menu-item-group-remove",label:RED._("menu.label.groupRemoveSelection"),disabled:true,onselect:"core:remove-selection-from-group"}
+-        ]});
+-
+-        menuOptions.push(null);
+-        if (RED.settings.get('externalModules.palette.allowInstall', true) !== false) {
+-            menuOptions.push({id:"menu-item-edit-palette",label:RED._("menu.label.editPalette"),onselect:"core:manage-palette"});
+-            menuOptions.push(null);
+-        }
+-
+-        menuOptions.push({id:"menu-item-user-settings",label:RED._("menu.label.settings"),onselect:"core:show-user-settings"});
+-        menuOptions.push(null);
+-
+-        if (RED.settings.theme("menu.menu-item-keyboard-shortcuts", true)) {
+-            menuOptions.push({id: "menu-item-keyboard-shortcuts", label: RED._("menu.label.keyboardShortcuts"), onselect: "core:show-help"});
+-        }
+-        menuOptions.push({id:"menu-item-help",
+-            label: RED.settings.theme("menu.menu-item-help.label",RED._("menu.label.help")),
+-            href: RED.settings.theme("menu.menu-item-help.url","http://nodered.org/docs")
+-        });
+-        menuOptions.push({id:"menu-item-node-red-version", label:"v"+RED.settings.version, onselect: "core:show-about" });
++            menuOptions.push({
++                id: "menu-item-export",
++                label: RED._("menu.label.export"),
++                onselect: "core:show-export-dialog"
++            });
++        }
++        // menuOptions.push(null);
++        // menuOptions.push({id:"menu-item-search",label:RED._("menu.label.search"),onselect:"core:search"});
++        // menuOptions.push(null);
++        // menuOptions.push({id:"menu-item-config-nodes",label:RED._("menu.label.displayConfig"),onselect:"core:show-config-tab"});
++        //  menuOptions.push({id:"menu-item-workspace",label:RED._("menu.label.flows"),options:[
++        //      {id:"menu-item-workspace-add",label:RED._("menu.label.add"),onselect:"core:add-flow"},
++        //      {id:"menu-item-workspace-edit",label:RED._("menu.label.rename"),onselect:"core:edit-flow"},
++        //      {id:"menu-item-workspace-delete",label:RED._("menu.label.delete"),onselect:"core:remove-flow"}
++        //  ]});
++        //  menuOptions.push({id:"menu-item-subflow",label:RED._("menu.label.subflows"), options: [
++        //      {id:"menu-item-subflow-create",label:RED._("menu.label.createSubflow"),onselect:"core:create-subflow"},
++        //      {id:"menu-item-subflow-convert",label:RED._("menu.label.selectionToSubflow"),disabled:true,onselect:"core:convert-to-subflow"},
++        //  ]});
++        //  menuOptions.push({id:"menu-item-group",label:RED._("menu.label.groups"), options: [
++        //      {id:"menu-item-group-group",label:RED._("menu.label.groupSelection"),disabled:true,onselect:"core:group-selection"},
++        //      {id:"menu-item-group-ungroup",label:RED._("menu.label.ungroupSelection"),disabled:true,onselect:"core:ungroup-selection"},
++        //      null,
++        //      {id:"menu-item-group-merge",label:RED._("menu.label.groupMergeSelection"),disabled:true,onselect:"core:merge-selection-to-group"},
++        //      {id:"menu-item-group-remove",label:RED._("menu.label.groupRemoveSelection"),disabled:true,onselect:"core:remove-selection-from-group"}
++        //  ]});
++        //
++        //  menuOptions.push(null);
++        //  if (RED.settings.get('externalModules.palette.allowInstall', true) !== false) {
++        //      menuOptions.push({id:"menu-item-edit-palette",label:RED._("menu.label.editPalette"),onselect:"core:manage-palette"});
++        //      menuOptions.push(null);
++        //  }
++        //
++        //  menuOptions.push({id:"menu-item-user-settings",label:RED._("menu.label.settings"),onselect:"core:show-user-settings"});
++        //  menuOptions.push(null);
++        //
++        //  if (RED.settings.theme("menu.menu-item-keyboard-shortcuts", true)) {
++        //      menuOptions.push({id: "menu-item-keyboard-shortcuts", label: RED._("menu.label.keyboardShortcuts"), onselect: "core:show-help"});
++        //  }
++        //  menuOptions.push({id:"menu-item-help",
++        //      label: RED.settings.theme("menu.menu-item-help.label",RED._("menu.label.help")),
++        //      href: RED.settings.theme("menu.menu-item-help.url","https://doc.jetlniks.cn")
++        //  });
++        //  menuOptions.push({id:"menu-item-node-red-version", label:"v"+RED.settings.version, onselect: "core:show-about" });
+ 
+ 
+         $('<li><a id="red-ui-header-button-sidemenu" class="button" href="#"><i class="fa fa-bars"></i></a></li>').appendTo(".red-ui-header-toolbar")
+-        RED.menu.init({id:"red-ui-header-button-sidemenu",options: menuOptions});
++        RED.menu.init({id: "red-ui-header-button-sidemenu", options: menuOptions});
+ 
+     }
+ 
+@@ -820,7 +870,7 @@
+ 
+         RED.sidebar.init();
+ 
+-        if (RED.settings.theme("projects.enabled",false)) {
++        if (RED.settings.theme("projects.enabled", false)) {
+             RED.projects.init();
+         } else {
+             console.log("Projects disabled");
+@@ -829,5 +879,5 @@
+         RED.subflow.init();
+         RED.group.init();
+-        RED.clipboard.init();
++        window.visualStation.setupTransfers();
+         RED.search.init();
+         RED.actionList.init();
+@@ -836,13 +886,13 @@
+         RED.diff.init();
+ 
+ 
+-        RED.deploy.init(RED.settings.theme("deployButton",null));
++        RED.deploy.init(RED.settings.theme("deployButton", null));
+ 
+         RED.keyboard.init(buildMainMenu);
+ 
+         RED.nodes.init();
+         RED.runtime.init()
+-        RED.comms.connect();
++
+ 
+         $("#red-ui-main-container").show();
+ 
+@@ -855,27 +905,30 @@
+         var logo = $('<span class="red-ui-header-logo"></span>').appendTo(header);
+         $('<ul class="red-ui-header-toolbar hide"></ul>').appendTo(header);
+         $('<div id="red-ui-header-shade" class="hide"></div>').appendTo(header);
+-        $('<div id="red-ui-main-container" class="red-ui-sidebar-closed hide">'+
+-            '<div id="red-ui-workspace"></div>'+
+-            '<div id="red-ui-editor-stack" tabindex="-1"></div>'+
+-            '<div id="red-ui-palette"></div>'+
+-            '<div id="red-ui-sidebar"></div>'+
+-            '<div id="red-ui-sidebar-separator"></div>'+
+-        '</div>').appendTo(options.target);
++        $('<div id="red-ui-main-container" class="red-ui-sidebar-closed hide">' +
++            '<div id="red-ui-workspace"></div>' +
++            '<div id="red-ui-editor-stack" tabindex="-1"></div>' +
++            '<div id="red-ui-palette"></div>' +
++            '<div id="red-ui-sidebar"></div>' +
++            '<div id="red-ui-sidebar-separator"></div>' +
++            '</div>').appendTo(options.target);
+         $('<div id="red-ui-editor-plugin-configs"></div>').appendTo(options.target);
+         $('<div id="red-ui-editor-node-configs"></div>').appendTo(options.target);
+         $('<div id="red-ui-full-shade" class="hide"></div>').appendTo(options.target);
+ 
+         loader.init().appendTo("#red-ui-main-container");
+-        loader.start("...",0);
+-
+-        $.getJSON(options.apiRootUrl+"theme", function(theme) {
++        loader.start("...", 0);
++        if (RED.settings.hideHeader === true) {
++            header.hide();
++            $("#red-ui-main-container").css("top", 0);
++        }
++        $.getJSON(options.apiRootUrl + "theme", function (theme) {
+             if (theme.header) {
+                 if (theme.header.url) {
+-                    logo = $("<a>",{href:theme.header.url}).appendTo(logo);
++                    logo = $("<a>", {href: theme.header.url}).appendTo(logo);
+                 }
+                 if (theme.header.image) {
+-                    $('<img>',{src:theme.header.image}).appendTo(logo);
++                    $('<img>', {src: theme.header.image}).appendTo(logo);
+                 }
+                 if (theme.header.title) {
+                     $('<span>').html(theme.header.title).appendTo(logo);
+@@ -886,6 +939,7 @@
+             }
+         });
+     }
++
+     var knownThemes = null;
+     var initialised = false;
+ 
+@@ -894,19 +948,44 @@
+             throw new Error("RED already initialised");
+         }
+         initialised = true;
+-        if(window.ace) { window.ace.require("ace/ext/language_tools"); }
++        if (window.ace) {
++            window.ace.require("ace/ext/language_tools");
++        }
+         options = options || {};
+-        options.apiRootUrl = options.apiRootUrl || "";
+         if (options.apiRootUrl && !/\/$/.test(options.apiRootUrl)) {
+-            options.apiRootUrl = options.apiRootUrl+"/";
+-        }
++            options.apiRootUrl = options.apiRootUrl + "/";
++        }
++
+         options.target = $("#red-ui-editor");
+         options.target.addClass("red-ui-editor");
++        RED.settings.apiRootUrl = options.apiRootUrl;
++        RED.settings.wsRootUrl = options.wsRootUrl;
++        RED.settings.apiBaseUrl = options.apiBasePath;
++        RED.settings.visualFlowId = options.flowId;
++        RED.settings.tokenKey = options.tokenKey;
++        RED.settings.wsTokenKey = options.wsTokenKey;
++        RED.settings.hideHeader = options.hideHeader;
++        $.ajaxSetup({
++            beforeSend: function (jqXHR, settings) {
++                var url = new URL(settings.url, location.href);
++                if (url.origin !== location.origin) { return false; }
++                if (url.href.startsWith(options.apiRootUrl) || url.href.startsWith(options.apiBasePath + "/rule-engine/")) {
++                    var token = localStorage.getItem(options.tokenKey);
++                    if (token) { jqXHR.setRequestHeader(options.tokenKey, token); }
++                }
++            }
++        });
+ 
+         buildEditor(options);
+ 
+-        RED.i18n.init(options, function() {
+-            RED.settings.init(options, function() {
++        RED.i18n.init(options, function () {
++            RED.settings.init(options, function () {
++                if (options.published) {
++                    RED.settings.visualPublished = true;
++                    RED.settings.visualEditable = false;
++                    RED.settings.visualValidate = false;
++                    RED.settings.user = { permissions: 'read' };
++                }
+                 if (knownThemes) {
+                     RED.settings.editorTheme = RED.settings.editorTheme || {};
+                     RED.settings.editorTheme.themes = knownThemes;
+@@ -917,27 +996,29 @@
+     }
+ 
+     var loader = {
+-        init: function() {
++        init: function () {
+             var wrapper = $('<div id="red-ui-loading-progress"></div>').hide();
+             var container = $('<div>').appendTo(wrapper);
+-            var label = $('<div>',{class:"red-ui-loading-bar-label"}).appendTo(container);
+-            var bar = $('<div>',{class:"red-ui-loading-bar"}).appendTo(container);
+-            var fill =$('<span>').appendTo(bar);
++            var label = $('<div>', {class: "red-ui-loading-bar-label"}).appendTo(container);
++            var bar = $('<div>', {class: "red-ui-loading-bar"}).appendTo(container);
++            var fill = $('<span>').appendTo(bar);
+             return wrapper;
+         },
+-        start: function(text, prcnt) {
++        start: function (text, prcnt) {
+             if (text) {
+-                loader.reportProgress(text,prcnt)
++                loader.reportProgress(text, prcnt)
+             }
+             $("#red-ui-loading-progress").show();
+         },
+-        reportProgress: function(text, prcnt) {
++        reportProgress: function (text, prcnt) {
+             $(".red-ui-loading-bar-label").text(text);
+-            $(".red-ui-loading-bar span").width(prcnt+"%")
++            if(prcnt>=0) {
++                $(".red-ui-loading-bar span").width(prcnt + "%")
++            }
+         },
+-        end: function() {
++        end: function () {
+             $("#red-ui-loading-progress").hide();
+-            loader.reportProgress("",0);
++            loader.reportProgress("", 0);
+         }
+     }
+ 
+@@ -1179,7 +1260,7 @@
+ RED.i18n = (function() {
+ 
+     var apiRootUrl;
+-
++    var defaultLng = "zh-CN";
+     function detectLanguage() {
+         return navigator.language
+     }
+@@ -1192,13 +1273,19 @@
+                 compatibilityJSON: 'v3',
+                 backend: {
+                     loadPath: apiRootUrl+'locales/__ns__?lng=__lng__',
++                    customHeaders: function () {
++                        var token = localStorage.getItem(options.tokenKey);
++                        return token && new URL(apiRootUrl, location.href).origin === location.origin
++                            ? { [options.tokenKey]: token } : {};
++                    },
+                 },
+-                lng: 'en-US',
++                load: "currentOnly",
++                lng: defaultLng,
+                 // debug: true,
+-                preload:['en-US'],
+-                ns: ["editor","node-red","jsonata","infotips"],
++                preload:[defaultLng],
++                ns: ["editor","node-red","jetlinks","jsonata","infotips"],
+                 defaultNS: "editor",
+-                fallbackLng: ['en-US'],
++                fallbackLng: [defaultLng],
+                 returnObjects: true,
+                 keySeparator: ".",
+                 nsSeparator: ":",
+@@ -1233,13 +1320,13 @@
+             // locale the editor is using and what languages are available.
+             //
+             var preferredLangs = [localStorage.getItem("editor-language")|| detectLanguage()].concat(i18next.languages);
+-            var knownLangs = RED.settings.theme("languages")||["en-US"];
++            var knownLangs = RED.settings.theme("languages")||[defaultLng];
+             for (var i=0;i<preferredLangs.length;i++) {
+                 if (knownLangs.indexOf(preferredLangs[i]) > -1) {
+                     return preferredLangs[i]
+                 }
+             }
+-            return 'en-US'
++            return defaultLng
+         },
+         loadNodeCatalog: function(namespace,done) {
+             var languageList = [localStorage.getItem("editor-language")|| detectLanguage()].concat(i18next.languages);
+@@ -1291,26 +1378,26 @@
+         loadPluginCatalogs: function(done) {
+             var languageList = [localStorage.getItem("editor-language")|| detectLanguage()].concat(i18next.languages);
+             var toLoad = languageList.length;
+-
+-            languageList.forEach(function(lang) {
+-                $.ajax({
+-                    headers: {
+-                        "Accept":"application/json"
+-                    },
+-                    cache: false,
+-                    url: apiRootUrl+'plugins/messages?lng='+lang,
+-                    success: function(data) {
+-                        var namespaces = Object.keys(data);
+-                        namespaces.forEach(function(ns) {
+-                            i18next.addResourceBundle(lang,ns,data[ns]);
+-                        });
+-                        toLoad--;
+-                        if (toLoad === 0) {
+-                            done();
+-                        }
+-                    }
+-                });
+-            })
++            done();
++            // languageList.forEach(function(lang) {
++            //     $.ajax({
++            //         headers: {
++            //             "Accept":"application/json"
++            //         },
++            //         cache: false,
++            //         url: apiRootUrl+'plugins/messages?lng='+lang,
++            //         success: function(data) {
++            //             var namespaces = Object.keys(data);
++            //             namespaces.forEach(function(ns) {
++            //                 i18next.addResourceBundle(lang,ns,data[ns]);
++            //             });
++            //             toLoad--;
++            //             if (toLoad === 0) {
++            //                 done();
++            //             }
++            //         }
++            //     });
++            // })
+         },
+         detectLanguage: detectLanguage
+     }
+@@ -1415,29 +1502,24 @@
+     }
+ 
+     var init = function (options, done) {
+-        var accessTokenMatch = /[?&]access_token=(.*?)(?:$|&)/.exec(window.location.search);
+-        if (accessTokenMatch) {
+-            var accessToken = accessTokenMatch[1];
+-            RED.settings.set("auth-tokens",{access_token: accessToken});
+-            window.location.search = "";
+-        }
+         RED.settings.apiRootUrl = options.apiRootUrl;
+ 
+-        $.ajaxSetup({
+-            beforeSend: function(jqXHR,settings) {
+-                // Only attach auth header for requests to relative paths
+-                if (!/^\s*(https?:|\/|\.)/.test(settings.url)) {
+-                    if (options.apiRootUrl) {
+-                        settings.url = options.apiRootUrl+settings.url;
+-                    }
+-                    var auth_tokens = RED.settings.get("auth-tokens");
+-                    if (auth_tokens) {
+-                        jqXHR.setRequestHeader("Authorization","Bearer "+auth_tokens.access_token);
+-                    }
+-                    jqXHR.setRequestHeader("Node-RED-API-Version","v2");
+-                }
+-            }
+-        });
++        // $.ajaxSetup({
++        //     beforeSend: function(jqXHR,settings) {
++        //         // Only attach auth header for requests to relative paths
++        //         if (!/^\s*(https?:|\/|\.)/.test(settings.url)) {
++        //             if (options.apiRootUrl) {
++        //                 settings.url = options.apiRootUrl+settings.url;
++        //             }
++        //             jqXHR.setRequestHeader(options.tokenKey,options.tokenValue);
++        //             // var auth_tokens = RED.settings.get("auth-tokens");
++        //             // if (auth_tokens) {
++        //             //     jqXHR.setRequestHeader("Authorization","Bearer "+auth_tokens.access_token);
++        //             // }
++        //             // jqXHR.setRequestHeader("Node-RED-API-Version","v2");
++        //         }
++        //     }
++        // });
+ 
+         load(done);
+     }
+@@ -1459,7 +1541,7 @@
+                     if (/[?&]access_token=(.*?)(?:$|&)/.test(window.location.search)) {
+                         window.location.search = "";
+                     }
+-                    RED.user.login(function() { refreshSettings(done); });
++                    window.visualStation.unauthorized();
+                 } else {
+                     console.log("Unexpected error loading settings:",jqXHR.status,textStatus);
+                 }
+@@ -1486,43 +1568,44 @@
+     };
+ 
+     function loadUserSettings(done) {
+-        $.ajax({
+-            headers: {
+-                "Accept": "application/json"
+-            },
+-            dataType: "json",
+-            cache: false,
+-            url: 'settings/user',
+-            success: function (data) {
+-                setUserSettings(data);
+-                done();
+-            },
+-            error: function(jqXHR,textStatus,errorThrown) {
+-                console.log("Unexpected error loading user settings:",jqXHR.status,textStatus);
+-            }
+-        });
++        done();
++        // $.ajax({
++        //     headers: {
++        //         "Accept": "application/json"
++        //     },
++        //     dataType: "json",
++        //     cache: false,
++        //     url: 'settings/user',
++        //     success: function (data) {
++        //         setUserSettings(data);
++        //         done();
++        //     },
++        //     error: function(jqXHR,textStatus,errorThrown) {
++        //         console.log("Unexpected error loading user settings:",jqXHR.status,textStatus);
++        //     }
++        // });
+     }
+ 
+     function saveUserSettings() {
+-        if (RED.user.hasPermission("settings.write")) {
+-            if (pendingSave) {
+-                clearTimeout(pendingSave);
+-            }
+-            pendingSave = setTimeout(function() {
+-                pendingSave = null;
+-                $.ajax({
+-                    method: 'POST',
+-                    contentType: 'application/json',
+-                    url: 'settings/user',
+-                    data: JSON.stringify(userSettings),
+-                    success: function (data) {
+-                    },
+-                    error: function(jqXHR,textStatus,errorThrown) {
+-                        console.log("Unexpected error saving user settings:",jqXHR.status,textStatus);
+-                    }
+-                });
+-            },300);
+-        }
++        // if (RED.user.hasPermission("settings.write")) {
++        //     if (pendingSave) {
++        //         clearTimeout(pendingSave);
++        //     }
++        //     pendingSave = setTimeout(function() {
++        //         pendingSave = null;
++        //         $.ajax({
++        //             method: 'POST',
++        //             contentType: 'application/json',
++        //             url: 'settings/user',
++        //             data: JSON.stringify(userSettings),
++        //             success: function (data) {
++        //             },
++        //             error: function(jqXHR,textStatus,errorThrown) {
++        //                 console.log("Unexpected error saving user settings:",jqXHR.status,textStatus);
++        //             }
++        //         });
++        //     },300);
++        // }
+     }
+ 
+     function theme(property,defaultValue) {
+@@ -1912,178 +1995,8 @@
+  * limitations under the License.
+  **/
+ 
+-RED.comms = (function() {
+-
+-    var errornotification = null;
+-    var clearErrorTimer = null;
+-    var connectCountdownTimer = null;
+-    var connectCountdown = 10;
+-    var subscriptions = {};
+-    var ws;
+-    var pendingAuth = false;
+-    var reconnectAttempts = 0;
+-    var active = false;
+-
+-    function connectWS() {
+-        active = true;
+-        var wspath;
+-
+-        if (RED.settings.apiRootUrl) {
+-            var m = /^(https?):\/\/(.*)$/.exec(RED.settings.apiRootUrl);
+-            if (m) {
+-                console.log(m);
+-                wspath = "ws"+(m[1]==="https"?"s":"")+"://"+m[2]+"comms";
+-            }
+-        } else {
+-            var path = location.hostname;
+-            var port = location.port;
+-            if (port.length !== 0) {
+-                path = path+":"+port;
+-            }
+-            path = path+document.location.pathname;
+-            path = path+(path.slice(-1) == "/"?"":"/")+"comms";
+-            wspath = "ws"+(document.location.protocol=="https:"?"s":"")+"://"+path;
+-        }
+-
+-        var auth_tokens = RED.settings.get("auth-tokens");
+-        pendingAuth = (auth_tokens!=null);
+-
+-        function completeConnection() {
+-            for (var t in subscriptions) {
+-                if (subscriptions.hasOwnProperty(t)) {
+-                    ws.send(JSON.stringify({subscribe:t}));
+-                }
+-            }
+-        }
+-
+-        ws = new WebSocket(wspath);
+-        ws.onopen = function() {
+-            reconnectAttempts = 0;
+-            if (errornotification) {
+-                clearErrorTimer = setTimeout(function() {
+-                    errornotification.close();
+-                    errornotification = null;
+-                },1000);
+-            }
+-            if (pendingAuth) {
+-                ws.send(JSON.stringify({auth:auth_tokens.access_token}));
+-            } else {
+-                completeConnection();
+-            }
+-        }
+-        ws.onmessage = function(event) {
+-            var message = JSON.parse(event.data);
+-            if (message.auth) {
+-                if (pendingAuth) {
+-                    if (message.auth === "ok") {
+-                        pendingAuth = false;
+-                        completeConnection();
+-                    } else if (message.auth === "fail") {
+-                        // anything else is an error...
+-                        active = false;
+-                        RED.user.login({updateMenu:true},function() {
+-                            connectWS();
+-                        })
+-                    }
+-                } else if (message.auth === "fail") {
+-                    // Our current session has expired
+-                    active = false;
+-                    RED.user.login({updateMenu:true},function() {
+-                        connectWS();
+-                    })
+-                }
+-            } else {
+-                // Otherwise, 'message' is an array of actual comms messages
+-                for (var m = 0; m < message.length; m++) {
+-                    var msg = message[m];
+-                    if (msg.topic) {
+-                        for (var t in subscriptions) {
+-                            if (subscriptions.hasOwnProperty(t)) {
+-                                var re = new RegExp("^"+t.replace(/([\[\]\?\(\)\\\\$\^\*\.|])/g,"\\$1").replace(/\+/g,"[^/]+").replace(/\/#$/,"(\/.*)?")+"$");
+-                                if (re.test(msg.topic)) {
+-                                    var subscribers = subscriptions[t];
+-                                    if (subscribers) {
+-                                        for (var i=0;i<subscribers.length;i++) {
+-                                            subscribers[i](msg.topic,msg.data);
+-                                        }
+-                                    }
+-                                }
+-                            }
+-                        }
+-                    }
+-                }
+-            }
+-        };
+-        ws.onclose = function() {
+-            if (!active) {
+-                return;
+-            }
+-            if (clearErrorTimer) {
+-                clearTimeout(clearErrorTimer);
+-                clearErrorTimer = null;
+-            }
+-            reconnectAttempts++;
+-            if (reconnectAttempts < 10) {
+-                setTimeout(connectWS,1000);
+-                if (reconnectAttempts > 5 && errornotification == null) {
+-                    errornotification = RED.notify(RED._("notification.errors.lostConnection"),"error",true);
+-                }
+-            } else if (reconnectAttempts < 20) {
+-                setTimeout(connectWS,2000);
+-            } else {
+-                connectCountdown = 60;
+-                connectCountdownTimer = setInterval(function() {
+-                    connectCountdown--;
+-                    if (connectCountdown === 0) {
+-                        errornotification.update(RED._("notification.errors.lostConnection"));
+-                        clearInterval(connectCountdownTimer);
+-                        connectWS();
+-                    } else {
+-                        var msg = RED._("notification.errors.lostConnectionReconnect",{time: connectCountdown})+' <a href="#">'+ RED._("notification.errors.lostConnectionTry")+'</a>';
+-                        errornotification.update(msg,{silent:true});
+-                        $(errornotification).find("a").on("click", function(e) {
+-                            e.preventDefault();
+-                            errornotification.update(RED._("notification.errors.lostConnection"),{silent:true});
+-                            clearInterval(connectCountdownTimer);
+-                            connectWS();
+-                        })
+-                    }
+-                },1000);
+-            }
+-
+-        }
+-    }
+-
+-    function subscribe(topic,callback) {
+-        if (subscriptions[topic] == null) {
+-            subscriptions[topic] = [];
+-        }
+-        subscriptions[topic].push(callback);
+-        if (ws && ws.readyState == 1) {
+-            ws.send(JSON.stringify({subscribe:topic}));
+-        }
+-    }
+-
+-    function unsubscribe(topic,callback) {
+-        if (subscriptions[topic]) {
+-            for (var i=0;i<subscriptions[topic].length;i++) {
+-                if (subscriptions[topic][i] === callback) {
+-                    subscriptions[topic].splice(i,1);
+-                    break;
+-                }
+-            }
+-            if (subscriptions[topic].length === 0) {
+-                delete subscriptions[topic];
+-            }
+-        }
+-    }
+-
+-    return {
+-        connect: connectWS,
+-        subscribe: subscribe,
+-        unsubscribe:unsubscribe
+-    }
+-})();
++// Station events are read through permission-checked instance diagnostics.
++RED.comms = {connect: function(){}, subscribe: function(){}, unsubscribe: function(){}};
+ ;RED.runtime = (function() {
+     let state = ""
+     let settings = { ui: false, enabled: false };
+@@ -5627,7 +5540,7 @@
+                         }
+                     }
+                 } else {
+-                    const keepNodesCurrentZ = reimport && n.z && RED.workspaces.contains(n.z)
++                    const keepNodesCurrentZ = reimport && n.z && (RED.workspaces.contains(n.z) || RED.nodes.subflow(n.z))
+                     if (!keepNodesCurrentZ && n.z && !workspace_map[n.z] && !subflow_map[n.z]) {
+                         n.z = activeWorkspace;
+                     }
+@@ -5729,7 +5642,7 @@
+                         node.id = getID();
+                     } else {
+                         node.id = n.id;
+-                        const keepNodesCurrentZ = reimport && node.z && RED.workspaces.contains(node.z)
++                        const keepNodesCurrentZ = reimport && node.z && (RED.workspaces.contains(node.z) || RED.nodes.subflow(node.z))
+                         if (!keepNodesCurrentZ && (node.z == null || (!workspace_map[node.z] && !subflow_map[node.z]))) {
+                             if (createMissingWorkspace) {
+                                 if (missingWorkspace === null) {
+@@ -5757,16 +5670,27 @@
+                     } else if (n.type.substring(0,7) === "subflow") {
+                         var parentId = n.type.split(":")[1];
+                         var subflow = subflow_denylist[parentId]||subflow_map[parentId]||getSubflow(parentId);
+-                        if (createNewIds || options.importMap[n.id] === "copy") {
+-                            parentId = subflow.id;
+-                            node.type = "subflow:"+parentId;
+-                            node._def = registry.getNodeType(node.type);
+-                            delete node.i;
+-                        }
+-                        node.name = n.name;
+-                        node.outputs = subflow.out.length;
+-                        node.inputs = subflow.in.length;
+-                        node.env = n.env;
++                        if (!subflow){
++                            node._def = {
++                                color:"#fee",
++                                defaults: {},
++                                label: "unknown: "+n.type,
++                                labelStyle: "red-ui-flow-node-label-italic",
++                                outputs: n.outputs|| (n.wires && n.wires.length) || 0,
++                                set: registry.getNodeSet("node-red/unknown")
++                            }
++                        } else {
++                            if (createNewIds || options.importMap[n.id] === "copy") {
++                                parentId = subflow.id;
++                                node.type = "subflow:"+parentId;
++                                node._def = registry.getNodeType(node.type);
++                                delete node.i;
++                            }
++                            node.name = n.name;
++                            node.outputs = subflow.out.length;
++                            node.inputs = subflow.in.length;
++                            node.env = n.env;
++                        }
+                     } else if (n.type === 'junction') {
+                          node._def = {defaults:{}}
+                          node._config.x = node.x
+@@ -6402,6 +6326,7 @@
+                     }
+                 });
+ 
++                const nodeGroupMap = {}
+                 var replaceNodeIds = Object.keys(replaceNodes);
+                 if (replaceNodeIds.length > 0) {
+                     var reimportList = [];
+@@ -6412,6 +6337,12 @@
+                         } else {
+                             allNodes.removeNode(n);
+                         }
++                        if (n.g) {
++                            // reimporting a node *without* including its group object
++                            // will cause the g property to be cleared. Cache it
++                            // here so we can restore it
++                            nodeGroupMap[n.id] = n.g
++                        }
+                         reimportList.push(convertNode(n));
+                         RED.events.emit('nodes:remove',n);
+                     });
+@@ -6433,6 +6364,18 @@
+                     var newNodeMap = {};
+                     result.nodes.forEach(function(n) {
+                         newNodeMap[n.id] = n;
++                        if (nodeGroupMap[n.id]) {
++                            // This node is in a group - need to substitute the
++                            // node reference inside the group
++                            n.g = nodeGroupMap[n.id]
++                            const group = RED.nodes.group(n.g)
++                            if (group) {
++                                var index = group.nodes.findIndex(gn => gn.id === n.id)
++                                if (index > -1) {
++                                    group.nodes[index] = n
++                                }
++                            }
++                        }
+                     });
+                     RED.nodes.eachLink(function(l) {
+                         if (newNodeMap.hasOwnProperty(l.source.id)) {
+@@ -9362,7 +9305,7 @@
+     }
+ 
+     function getPaletteLabel(nodeType, def) {
+-        var label = nodeType;
++        var label = def.name || nodeType;
+         if (typeof def.paletteLabel !== "undefined") {
+             try {
+                 label = (typeof def.paletteLabel === "function" ? def.paletteLabel.call(def) : def.paletteLabel)||"";
+@@ -10934,10 +10877,10 @@
+         reveal: function(item) {
+             if (typeof item === "string") {
+                 item = this._items[item]
+             }
+-            if (!item) {
++            if (!item || !item.treeList || !item.treeList.label || !this._topList || !this._topList[0].contains(item.treeList.label[0])) {
+                 return;
+             }
+             var listOffset = this._topList.offset().top;
+             var itemOffset = item.treeList.label.offset().top;
+             var scrollTop = this._topList.parent().scrollTop();
+@@ -12923,14 +12866,14 @@
+             }
+         }
+         function onTabDblClick(evt) {
+-            evt.preventDefault();
+-            if (evt.metaKey || evt.shiftKey) {
+-                return;
+-            }
+-            if (options.ondblclick) {
+-                options.ondblclick(tabs[$(this).attr('href').slice(1)]);
+-            }
+-            return false;
++            // evt.preventDefault();
++            // if (evt.metaKey || evt.shiftKey) {
++            //     return;
++            // }
++            // if (options.ondblclick) {
++            //     options.ondblclick(tabs[$(this).attr('href').slice(1)]);
++            // }
++            // return false;
+         }
+ 
+         function activateTab(link) {
+@@ -13363,17 +13306,17 @@
+                     });
+                     RED.popover.tooltip(closeLink,RED._("workspace.hideFlow"));
+                 }
+-                if (tab.hideable) {
+-                    li.addClass("red-ui-tabs-closeable")
+-                    var closeLink = $("<a/>",{href:"#",class:"red-ui-tab-close red-ui-tab-hide"}).appendTo(li);
+-                    closeLink.append('<i class="fa fa-eye" />');
+-                    closeLink.append('<i class="fa fa-eye-slash" />');
+-                    closeLink.on("click",function(event) {
+-                        event.preventDefault();
+-                        hideTab(tab.id);
+-                    });
+-                    RED.popover.tooltip(closeLink,RED._("workspace.hideFlow"));
+-                }
++                // if (tab.hideable) {
++                //     li.addClass("red-ui-tabs-closeable")
++                //     var closeLink = $("<a/>",{href:"#",class:"red-ui-tab-close red-ui-tab-hide"}).appendTo(li);
++                //     closeLink.append('<i class="fa fa-eye" />');
++                //     closeLink.append('<i class="fa fa-eye-slash" />');
++                //     closeLink.on("click",function(event) {
++                //         event.preventDefault();
++                //         hideTab(tab.id);
++                //     });
++                //     RED.popover.tooltip(closeLink,RED._("workspace.hideFlow"));
++                // }
+ 
+                 var badges = $('<span class="red-ui-tabs-badges"></span>').appendTo(li);
+                 if (options.onselect) {
+@@ -13894,7 +13837,7 @@
+         { value: "reset", source: ["delay","trigger","join","rbe"] },
+         { value: "responseCookies", source: ["http request"] },
+         { value: "responseTopic", source: ["mqtt"] },
+-        { value: "responseURL", source: ["http request"] },
++        { value: "responseUrl", source: ["http request"] },
+         { value: "restartTimeout", source: ["join"] },
+         { value: "retain", source: ["mqtt"] },
+         { value: "schema", source: ["json"] },
+@@ -15391,6 +15334,7 @@
+     var deploymentTypes = {
+         "full":{img:"red/images/deploy-full-o.svg"},
+         "nodes":{img:"red/images/deploy-nodes-o.svg"},
++        "save":{img:"red/images/deploy-save-o.svg"},
+         "flows":{img:"red/images/deploy-flows-o.svg"}
+     }
+ 
+@@ -15400,15 +15344,19 @@
+         invalid: false
+     }
+ 
+-    var deploymentType = "full";
++    var deploymentType = "save";
+ 
+     var deployInflight = false;
+ 
+     var currentDiff = null;
+ 
+     function changeDeploymentType(type) {
++        if(deploymentType!==type){
++            save(false,true);
++        }
+         deploymentType = type;
+         $("#red-ui-header-button-deploy-icon").attr("src",deploymentTypes[type].img);
++        $("#deploy-content").text(RED._("deploy."+type))
+     }
+ 
+     /**
+@@ -15424,10 +15372,10 @@
+ 
+         if (type == "default") {
+             $('<li><span class="red-ui-deploy-button-group button-group">'+
+-              '<a id="red-ui-header-button-deploy" class="red-ui-deploy-button disabled" href="#">'+
++              '<a id="red-ui-header-button-deploy" class="red-ui-deploy-button" href="#">'+
+                 '<span class="red-ui-deploy-button-content">'+
+                  '<img id="red-ui-header-button-deploy-icon" src="red/images/deploy-full-o.svg"> '+
+-                 '<span>'+RED._("deploy.deploy")+'</span>'+
++                 '<span id="deploy-content">'+RED._("deploy.deploy")+'</span>'+
+                 '</span>'+
+                 '<span class="red-ui-deploy-button-spinner hide">'+
+                  '<img src="red/images/spin.svg"/>'+
+@@ -15436,16 +15384,19 @@
+               '<a id="red-ui-header-button-deploy-options" class="red-ui-deploy-button" href="#"><i class="fa fa-caret-down"></i></a>'+
+               '</span></li>').prependTo(".red-ui-header-toolbar");
+             const mainMenuItems = [
+-                    {id:"deploymenu-item-full",toggle:"deploy-type",icon:"red/images/deploy-full.svg",label:RED._("deploy.full"),sublabel:RED._("deploy.fullDesc"),selected: true, onselect:function(s) { if(s){changeDeploymentType("full")}}},
+-                    {id:"deploymenu-item-flow",toggle:"deploy-type",icon:"red/images/deploy-flows.svg",label:RED._("deploy.modifiedFlows"),sublabel:RED._("deploy.modifiedFlowsDesc"), onselect:function(s) {if(s){changeDeploymentType("flows")}}},
+-                    {id:"deploymenu-item-node",toggle:"deploy-type",icon:"red/images/deploy-nodes.svg",label:RED._("deploy.modifiedNodes"),sublabel:RED._("deploy.modifiedNodesDesc"),onselect:function(s) { if(s){changeDeploymentType("nodes")}}},
+-                    null
++               {id:"deploymenu-item-full",toggle:"deploy-type",icon:"red/images/deploy-full.svg",label:RED._("deploy.full"),sublabel:RED._("deploy.fullDesc"),selected: true, onselect:function(s) { if(s){changeDeploymentType("full")}}},
++                {id:"deploymenu-item-save",toggle:"deploy-type",icon:"red/images/deploy-save.svg",label:RED._("deploy.save"),sublabel:RED._("deploy.saveDesc"),selected: false, onselect:function(s) { if(s){changeDeploymentType("save") }}},
++
++                // {id:"deploymenu-item-flow",toggle:"deploy-type",icon:"red/images/deploy-flows.svg",label:RED._("deploy.modifiedFlows"),sublabel:RED._("deploy.modifiedFlowsDesc"), onselect:function(s) {if(s){changeDeploymentType("flows")}}},
++                   // {id:"deploymenu-item-node",toggle:"deploy-type",icon:"red/images/deploy-nodes.svg",label:RED._("deploy.modifiedNodes"),sublabel:RED._("deploy.modifiedNodesDesc"),onselect:function(s) { if(s){changeDeploymentType("nodes")}}},
++                 //   null
+             ]
+-            if (RED.settings.runtimeState && RED.settings.runtimeState.ui === true) {
+-                mainMenuItems.push({id:"deploymenu-item-runtime-start", icon:"red/images/start.svg",label:RED._("deploy.startFlows"),sublabel:RED._("deploy.startFlowsDesc"),onselect:"core:start-flows", visible:false})
+-                mainMenuItems.push({id:"deploymenu-item-runtime-stop", icon:"red/images/stop.svg",label:RED._("deploy.stopFlows"),sublabel:RED._("deploy.stopFlowsDesc"),onselect:"core:stop-flows", visible:false})
+-            }
+-            mainMenuItems.push({id:"deploymenu-item-reload", icon:"red/images/deploy-reload.svg",label:RED._("deploy.restartFlows"),sublabel:RED._("deploy.restartFlowsDesc"),onselect:"core:restart-flows"})
++            // if (RED.settings.runtimeState && RED.settings.runtimeState.ui === true) {
++            //     mainMenuItems.push({id:"deploymenu-item-runtime-start", icon:"red/images/start.svg",label:RED._("deploy.startFlows"),sublabel:RED._("deploy.startFlowsDesc"),onselect:"core:start-flows", visible:false})
++            //     mainMenuItems.push({id:"deploymenu-item-runtime-stop", icon:"red/images/stop.svg",label:RED._("deploy.stopFlows"),sublabel:RED._("deploy.stopFlowsDesc"),onselect:"core:stop-flows", visible:false})
++            // }
++          //  mainMenuItems.push({id:"deploymenu-item-reload",
++            //  icon:"red/images/deploy-reload.svg",label:RED._("deploy.restartFlows"),sublabel:RED._("deploy.restartFlowsDesc"),onselect:"core:restart-flows"})
+             RED.menu.init({id:"red-ui-header-button-deploy-options", options: mainMenuItems });
+         } else if (type == "simple") {
+             var label = options.label || RED._("deploy.deploy");
+@@ -15479,9 +15430,15 @@
+                 RED.actions.add("core:start-flows",function() { stopStartFlows("start") });
+             }
+             RED.actions.add("core:restart-flows",restart);
+-            RED.actions.add("core:set-deploy-type-to-full",function() { RED.menu.setSelected("deploymenu-item-full",true);});
+-            RED.actions.add("core:set-deploy-type-to-modified-flows",function() { RED.menu.setSelected("deploymenu-item-flow",true); });
+-            RED.actions.add("core:set-deploy-type-to-modified-nodes",function() { RED.menu.setSelected("deploymenu-item-node",true); });
++            RED.actions.add("core:set-deploy-type-to-full",function() {
++                RED.menu.setSelected("deploymenu-item-full",true);
++            });
++            RED.actions.add("core:set-deploy-type-to-modified-flows",function() {
++                RED.menu.setSelected("deploymenu-item-flow",true);
++            });
++            RED.actions.add("core:set-deploy-type-to-modified-nodes",function() {
++                RED.menu.setSelected("deploymenu-item-node",true);
++            });
+         }
+ 
+ 
+@@ -15494,7 +15451,7 @@
+                 $("#red-ui-header-button-deploy").removeClass("disabled");
+             } else {
+                 window.onbeforeunload = null;
+-                $("#red-ui-header-button-deploy").addClass("disabled");
++                //$("#red-ui-header-button-deploy").addClass("disabled");
+             }
+         });
+ 
+@@ -15669,6 +15626,7 @@
+     function deployButtonClearBusy(){
+         $(".red-ui-deploy-button-content").css('opacity',1);
+         $(".red-ui-deploy-button-spinner").hide();
++        $("#red-ui-header-button-deploy").removeClass("disabled");
+     }
+     function stopStartFlows(state) {
+         const startTime = Date.now()
+@@ -15733,7 +15691,7 @@
+             if (xhr.status === 401) {
+                 RED.notify(RED._("deploy.deployFailed",{message:RED._("user.notAuthorized")}),"error");
+             } else if (xhr.status === 409) {
+-                resolveConflict(nns, true);
++                window.visualStation.conflict();
+             } else if (xhr.responseText) {
+                 RED.notify(RED._("deploy.deployFailed",{message:xhr.responseText}),"error");
+             } else {
+@@ -15748,7 +15706,7 @@
+         });
+     }
+     function save(skipValidation, force) {
+-        if ($("#red-ui-header-button-deploy").hasClass("disabled")) {
++        if (!RED.settings.visualEditable || $("#red-ui-header-button-deploy").hasClass("disabled")) {
+             return; //deploy is disabled
+         }
+         if ($("#red-ui-header-shade").is(":visible")) {
+@@ -15879,20 +15837,17 @@
+         const startTime = Date.now();
+ 
+         deployButtonSetBusy();
+-        const data = { flows: nns };
+-        if (!force) {
+-            data.rev = RED.nodes.version();
+-        }
++        const data = { flows: nns, rev: RED.nodes.version() };
+ 
+         deployInflight = true;
+         shadeShow();
+         $.ajax({
+-            url: "flows",
++            url: 'flows?id=' + encodeURIComponent(RED.settings.visualFlowId),
+             type: "POST",
+             data: JSON.stringify(data),
+             contentType: "application/json; charset=utf-8",
+             headers: {
+-                "Node-RED-Deployment-Type": deploymentType
++                "Node-RED-Deployment-Type": "draft"
+             }
+         }).done(function (data, textStatus, xhr) {
+             RED.nodes.dirty(false);
+@@ -15924,10 +15879,10 @@
+                     ]
+                 }
+                 notification = RED.notify(
+-                    '<p>' + RED._("deploy.successfulDeploy") + '</p>' +
++                    '<p>' + RED._("deploy.successful."+deploymentType) + '</p>' +
+                     '<p>' + RED._("deploy.unusedConfigNodes") + '</p>', opts);
+             } else {
+-                RED.notify('<p>' + RED._("deploy.successfulDeploy") + '</p>', "success");
++                RED.notify('<p>' + RED._("deploy.successful."+deploymentType)+ '</p>', "success");
+             }
+             RED.nodes.eachNode(function (node) {
+                 if (node.changed) {
+@@ -15953,20 +15908,30 @@
+             });
+             RED.nodes.eachWorkspace(function (ws) {
+                 ws.changed = false;
++                if(deploymentType==='full'){
++                    RED.workspaces.enable(ws.id);
++                }
+             });
++
+             // Once deployed, cannot undo back to a clean state
+             RED.history.markAllDirty();
+             RED.view.redraw();
+             RED.events.emit("deploy");
++            $("#red-ui-header-button-deploy").removeClass("disabled");
+         }).fail(function (xhr, textStatus, err) {
+             RED.nodes.dirty(true);
+             $("#red-ui-header-button-deploy").removeClass("disabled");
+             if (xhr.status === 401) {
+                 RED.notify(RED._("deploy.deployFailed", { message: RED._("user.notAuthorized") }), "error");
+             } else if (xhr.status === 409) {
+-                resolveConflict(nns, true);
++                window.visualStation.conflict();
+             } else if (xhr.responseText) {
+-                RED.notify(RED._("deploy.deployFailed", { message: xhr.responseText }), "error");
++                try{
++                    var res = JSON.parse(xhr.responseText);
++                    window.visualStation.error(res);
++                }catch (e){
++                    window.visualStation.error({message:"保存失败，请检查登录状态"});
++                }
+             } else {
+                 RED.notify(RED._("deploy.deployFailed", { message: RED._("deploy.errors.noResponse") }), "error");
+             }
+@@ -15981,6 +15946,7 @@
+     }
+     return {
+         init: init,
++        save:save,
+         setDeployInflight: function(state) {
+             deployInflight = state;
+         }
+@@ -17129,7 +17095,7 @@
+                 "Accept":"application/json",
+             },
+             cache: false,
+-            url: 'flows',
++            url: 'flows?id=' + encodeURIComponent(RED.settings.visualFlowId),
+             success: function(nodes) {
+                 var localFlow = RED.nodes.createCompleteNodeSet();
+                 var originalFlow = RED.nodes.originalFlow();
+@@ -18778,7 +18744,11 @@
+                 okButton.attr("disabled",!valid);
+             });
+ 
+-            var scopeSelect = $('<select><option value="*" data-i18n="keyboard.global"></option><option value="red-ui-workspace" data-i18n="keyboard.workspace"></option></select>').appendTo(scope);
++            var scopeSelect = $('<select>'+
++                '<option value="*" data-i18n="keyboard.global"></option>'+
++                '<option value="red-ui-workspace" data-i18n="keyboard.workspace"></option>'+
++                '<option value="red-ui-editor-stack" data-i18n="keyboard.editor"></option>'+
++                '</select>').appendTo(scope);
+             scopeSelect.i18n();
+             if (object.scope === "workspace") {
+                 object.scope = "red-ui-workspace";
+@@ -19217,79 +19187,81 @@
+             },
+             minimumActiveTabWidth: 150,
+             scrollable: true,
+-            addButton: "core:add-flow",
+-            addButtonCaption: RED._("workspace.addFlow"),
+-            menu: function() {
+-                var menuItems = [
+-                    {
+-                        id:"red-ui-tabs-menu-option-search-flows",
+-                        label: RED._("workspace.listFlows"),
+-                        onselect: "core:list-flows"
+-                    },
+-                    {
+-                        id:"red-ui-tabs-menu-option-search-subflows",
+-                        label: RED._("workspace.listSubflows"),
+-                        onselect: "core:list-subflows"
+-                    },
+-                    null,
+-                    {
+-                        id:"red-ui-tabs-menu-option-add-flow",
+-                        label: RED._("workspace.addFlow"),
+-                        onselect: "core:add-flow"
+-                    },
+-                    {
+-                        id:"red-ui-tabs-menu-option-add-flow-right",
+-                        label: RED._("workspace.addFlowToRight"),
+-                        onselect: "core:add-flow-to-right"
+-                    },
+-                    null,
+-                    {
+-                        id:"red-ui-tabs-menu-option-add-hide-flows",
+-                        label: RED._("workspace.hideFlow"),
+-                        onselect: "core:hide-flow"
+-                    },
+-                    {
+-                        id:"red-ui-tabs-menu-option-add-hide-other-flows",
+-                        label: RED._("workspace.hideOtherFlows"),
+-                        onselect: "core:hide-other-flows"
+-                    },
+-                    {
+-                        id:"red-ui-tabs-menu-option-add-show-all-flows",
+-                        label: RED._("workspace.showAllFlows"),
+-                        onselect: "core:show-all-flows"
+-                    },
+-                    {
+-                        id:"red-ui-tabs-menu-option-add-hide-all-flows",
+-                        label: RED._("workspace.hideAllFlows"),
+-                        onselect: "core:hide-all-flows"
+-                    },
+-                    {
+-                        id:"red-ui-tabs-menu-option-add-show-last-flow",
+-                        label: RED._("workspace.showLastHiddenFlow"),
+-                        onselect: "core:show-last-hidden-flow"
+-                    }
+-                ]
+-                let hiddenFlows = new Set()
+-                for (let i = 0; i < hideStack.length; i++) {
+-                    let ids = hideStack[i]
+-                    if (!Array.isArray(ids)) {
+-                        ids = [ids]
+-                    }
+-                    ids.forEach(id => {
+-                        if (RED.nodes.workspace(id)) {
+-                            hiddenFlows.add(id)
+-                        }
+-                    })
+-                }
+-                const flowCount = hiddenFlows.size;
+-                if (flowCount > 0) {
+-                    menuItems.unshift({
+-                        label: RED._("workspace.hiddenFlows",{count: flowCount}),
+-                        onselect: "core:list-hidden-flows"
+-                    })
+-                }
+-                return menuItems;
+-            }
++            menu:false
++           // addButton: "core:add-flow",
++          //  addButtonCaption: RED._("workspace.addFlow"),
++          //   menu: function() {
++          //       var menuItems = [
++          //           {
++          //               id:"red-ui-tabs-menu-option-search-flows",
++          //               label: RED._("workspace.listFlows"),
++          //               onselect: "core:list-flows"
++          //           },
++          //           {
++          //               id:"red-ui-tabs-menu-option-search-subflows",
++          //               label: RED._("workspace.listSubflows"),
++          //               onselect: "core:list-subflows"
++          //           },
++          //           null,
++          //           {
++          //               id:"red-ui-tabs-menu-option-add-flow",
++          //               label: RED._("workspace.addFlow"),
++          //               onselect: "core:add-flow"
++          //           },
++          //           {
++          //               id:"red-ui-tabs-menu-option-add-flow-right",
++          //               label: RED._("workspace.addFlowToRight"),
++          //               onselect: "core:add-flow-to-right"
++          //           },
++          //           null,
++          //           {
++          //               id:"red-ui-tabs-menu-option-add-hide-flows",
++          //               label: RED._("workspace.hideFlow"),
++          //               onselect: "core:hide-flow"
++          //           },
++          //           {
++          //               id:"red-ui-tabs-menu-option-add-hide-other-flows",
++          //               label: RED._("workspace.hideOtherFlows"),
++          //               onselect: "core:hide-other-flows"
++          //           },
++          //           {
++          //               id:"red-ui-tabs-menu-option-add-show-all-flows",
++          //               label: RED._("workspace.showAllFlows"),
++          //               onselect: "core:show-all-flows"
++          //           },
++          //           {
++          //               id:"red-ui-tabs-menu-option-add-hide-all-flows",
++          //               label: RED._("workspace.hideAllFlows"),
++          //               onselect: "core:hide-all-flows"
++          //           },
++          //           {
++          //               id:"red-ui-tabs-menu-option-add-show-last-flow",
++          //               label: RED._("workspace.showLastHiddenFlow"),
++          //               onselect: "core:show-last-hidden-flow"
++          //           }
++          //       ]
++          //       let hiddenFlows = new Set()
++          //       for (let i = 0; i < hideStack.length; i++) {
++          //           let ids = hideStack[i]
++          //           if (!Array.isArray(ids)) {
++          //               ids = [ids]
++          //           }
++          //           ids.forEach(id => {
++          //               if (RED.nodes.workspace(id)) {
++          //                   hiddenFlows.add(id)
++          //               }
++          //           })
++          //       }
++          //       const flowCount = hiddenFlows.size;
++          //       if (flowCount > 0) {
++          //           menuItems.unshift({
++          //               label: RED._("workspace.hiddenFlows",{count: flowCount}),
++          //               onselect: "core:list-hidden-flows"
++          //           })
++          //       }
++          //      // return menuItems;
++          //       return [];
++          //   }
+         });
+         workspaceTabCount = 0;
+     }
+@@ -20273,11 +20245,28 @@
+ 
+                 var group = $(ui.helper).data("group");
+                 if (group) {
++                    var oldX = group.x; 
++                    var oldY = group.y; 
+                     RED.group.addToGroup(group, nn);
++                    var moveEvent = null;
++                    if ((group.x !== oldX) ||
++                        (group.y !== oldY)) {
++                        moveEvent = {
++                            t: "move",
++                            nodes: [{n: group,
++                                     ox: oldX, oy: oldY,
++                                     dx: group.x -oldX,
++                                     dy: group.y -oldY}],
++                            dirty: true
++                        };
++                    }
+                     historyEvent = {
+                         t: 'multi',
+                         events: [historyEvent],
+ 
++                    };
++                    if (moveEvent) {
++                        historyEvent.events.push(moveEvent)
+                     }
+                     historyEvent.events.push({
+                         t: "addToGroup",
+@@ -21037,19 +21026,35 @@
+                 RED.editor.validateNode(nn);
+ 
+                 if (targetGroup) {
++                    var oldX = targetGroup.x; 
++                    var oldY = targetGroup.y; 
+                     RED.group.addToGroup(targetGroup, nn);
++                    var moveEvent = null;
++                    if ((targetGroup.x !== oldX) ||
++                        (targetGroup.y !== oldY)) {
++                        moveEvent = {
++                            t: "move",
++                            nodes: [{n: targetGroup,
++                                     ox: oldX, oy: oldY,
++                                     dx: targetGroup.x -oldX,
++                                     dy: targetGroup.y -oldY}],
++                            dirty: true
++                        };
++                    }
+                     if (historyEvent.t !== "multi") {
+                         historyEvent = {
+                             t:'multi',
+                             events: [historyEvent]
+-                        }
++                        };
+                     }
+                     historyEvent.events.push({
+                         t: "addToGroup",
+                         group: targetGroup,
+                         nodes: nn
+-                    })
+-
++                    });
++                    if (moveEvent) {
++                        historyEvent.events.push(moveEvent);
++                    }
+                 }
+ 
+                 if (spliceLink) {
+@@ -21385,6 +21390,7 @@
+ 
+             // Check link splice or group-add
+             if (movingSet.length() === 1 && movingSet.get(0).n.type !== "group") {
++            //}{//NIS
+                 node = movingSet.get(0);
+                 if (spliceActive) {
+                     if (!spliceTimer) {
+@@ -21744,10 +21750,24 @@
+         if (mouse_mode == RED.state.MOVING_ACTIVE) {
+             if (movingSet.length() > 0) {
+                 var addedToGroup = null;
++                var moveEvent = null;
+                 if (activeHoverGroup) {
++                    var oldX = activeHoverGroup.x; 
++                    var oldY = activeHoverGroup.y; 
+                     for (var j=0;j<movingSet.length();j++) {
+                         var n = movingSet.get(j);
+                         RED.group.addToGroup(activeHoverGroup,n.n);
++                    }
++                    if ((activeHoverGroup.x !== oldX) ||
++                        (activeHoverGroup.y !== oldY)) {
++                        moveEvent = {
++                            t: "move",
++                            nodes: [{n: activeHoverGroup,
++                                     ox: oldX, oy: oldY,
++                                     dx: activeHoverGroup.x -oldX,
++                                     dy: activeHoverGroup.y -oldY}],
++                            dirty: true
++                        };
+                     }
+                     addedToGroup = activeHoverGroup;
+ 
+@@ -21794,6 +21814,12 @@
+                         historyEvent.addToGroup = addedToGroup;
+                     }
+                     RED.nodes.dirty(true);
++                    if (moveEvent) {
++                        historyEvent = {
++                            t: "multi",
++                            events: [moveEvent, historyEvent]
++                        };
++                    }
+                     RED.history.push(historyEvent);
+                 }
+             }
+@@ -22279,6 +22305,16 @@
+                         var result = RED.nodes.removeJunction(node)
+                         removedJunctions.push(node);
+                         removedLinks = removedLinks.concat(result.links);
++                        if (node.g) {
++                            var group = RED.nodes.group(node.g);
++                            if (selectedGroups.indexOf(group) === -1) {
++                                // Don't use RED.group.removeFromGroup as that emits
++                                // a change event on the node - but we're deleting it
++                                var index = group.nodes.indexOf(node);
++                                group.nodes.splice(index,1);
++                                RED.group.markDirty(group);
++                            }
++                        }
+                     } else {
+                         if (node.direction === "out") {
+                             removedSubflowOutputs.push(node);
+@@ -23056,6 +23092,9 @@
+         }
+         if (dblClickPrimed && mousedown_node == d && clickElapsed > 0 && clickElapsed < dblClickInterval) {
+             mouse_mode = RED.state.DEFAULT;
++            // Avoid dbl click causing text selection.
++            d3.event.preventDefault()
++            document.getSelection().removeAllRanges()
+             if (d.type != "subflow") {
+                 if (/^subflow:/.test(d.type) && (d3.event.ctrlKey || d3.event.metaKey)) {
+                     RED.workspaces.show(d.type.substring(8));
+@@ -23150,10 +23189,24 @@
+                 updateActiveNodes();
+             }
+ 
++            var moveEvent = null;
+             if (activeHoverGroup) {
++                var oldX = activeHoverGroup.x; 
++                var oldY = activeHoverGroup.y; 
+                 for (var j=0;j<movingSet.length();j++) {
+                     var n = movingSet.get(j);
+                     RED.group.addToGroup(activeHoverGroup,n.n);
++                }
++                if ((activeHoverGroup.x !== oldX) ||
++                    (activeHoverGroup.y !== oldY)) {
++                    moveEvent = {
++                        t: "move",
++                        nodes: [{n: activeHoverGroup,
++                                 ox: oldX, oy: oldY,
++                                 dx: activeHoverGroup.x -oldX,
++                                 dy: activeHoverGroup.y -oldY}],
++                        dirty: true
++                    };
+                 }
+                 historyEvent.addedToGroup = activeHoverGroup;
+ 
+@@ -23163,7 +23216,6 @@
+                 activeGroup.selected = true;
+                 activeHoverGroup = null;
+             }
+-
+             if (mouse_mode == RED.state.DETACHED_DRAGGING) {
+                 var ns = [];
+                 for (var j=0;j<movingSet.length();j++) {
+@@ -23174,7 +23226,15 @@
+                         n.n.moved = true;
+                     }
+                 }
+-                RED.history.replace({t:"multi",events:[historyEvent,{t:"move",nodes:ns}],dirty: historyEvent.dirty})
++                var event = {t:"multi",events:[historyEvent,{t:"move",nodes:ns}],dirty: historyEvent.dirty};
++                if (moveEvent) {
++                    event.events.push(moveEvent);
++                }
++                RED.history.replace(event)
++            }
++            else if(moveEvent) {
++                var event = {t:"multi", events:[historyEvent, moveEvent], dirty: true};
++                RED.history.replace(event);
+             }
+ 
+             updateSelection();
+@@ -28014,9 +28074,19 @@
+                     $('<button type="button" onclick="RED.workspaces.show(\''+type.substring(8).replace(/'/g,"\\'")+'\'); return false;" class="red-ui-button red-ui-button-small" style="float: right; margin-left: 5px;"><i class="fa fa-pencil"></i></button>').appendTo(popOverContent)
+                 }
+ 
+-                var safeType = type.replace(/'/g,"\\'");
+-
+-                $('<button type="button" onclick="RED.search.show(\'type:'+safeType+'\'); return false;" class="red-ui-button red-ui-button-small" style="float: right; margin-left: 5px;"><i class="fa fa-search"></i></button>').appendTo(popOverContent)
++                const safeType = type.replace(/'/g,"\\'");
++                const wrapStr = function (str) {
++                    if(str.indexOf(' ') >= 0) {
++                        return '"' + str + '"'
++                    }
++                    return str
++                }
++
++                $('<button type="button"; return false;" class="red-ui-button red-ui-button-small" style="float: right; margin-left: 5px;"><i class="fa fa-search"></i></button>')
++                    .appendTo(popOverContent)
++                    .on('click', function() {
++                        RED.search.show('type:' + wrapStr(safeType))
++                    })
+                 $('<button type="button" onclick="RED.sidebar.help.show(\''+safeType+'\'); return false;" class="red-ui-button red-ui-button-small" style="float: right; margin-left: 5px;"><i class="fa fa-book"></i></button>').appendTo(popOverContent)
+ 
+                 $('<p>',{style:"font-size: 0.8em"}).text(metaData).appendTo(popOverContent);
+@@ -28261,6 +28331,7 @@
+                 categoryNode.find(".red-ui-palette-content").slideToggle();
+                 categoryNode.find("i").toggleClass("expanded");
+             }
++            categoryNode.hide();
+         }
+     }
+ 
+@@ -28339,6 +28410,7 @@
+                     currentCategoryNode.find(".red-ui-palette-content").slideToggle();
+                     currentCategoryNode.find("i").toggleClass("expanded");
+                 }
++                currentCategoryNode.hide();
+             }
+         }
+ 
+@@ -28583,14 +28655,17 @@
+ 
+         var outlinerPanel = $("<div>").css({
+             "overflow": "hidden",
++            "display":"none",
+             "height": "calc(70%)"
+         }).appendTo(stackContainer);
++
+         var propertiesPanel = $("<div>").css({
+             "overflow":"hidden",
+             "height":"100%",
+             "display": "flex",
+             "flex-direction": "column"
+         }).appendTo(stackContainer);
++
+         propertiesPanelHeader = $("<div>", {class:"red-ui-palette-header red-ui-info-header"}).css({
+             "flex":"0 0 auto"
+         }).appendTo(propertiesPanel);
+@@ -28619,7 +28694,7 @@
+             evt.preventDefault();
+             evt.stopPropagation();
+             if (selectedObject) {
+-                RED.sidebar.info.outliner.reveal(selectedObject);
++              //  RED.sidebar.info.outliner.reveal(selectedObject);
+                 RED.view.reveal(selectedObject.id);
+             }
+         }).appendTo(propertiesPanelHeader);
+@@ -28634,7 +28709,7 @@
+ 
+         panels = RED.panels.create({container: stackContainer})
+         panels.ratio(0.6);
+-        RED.sidebar.info.outliner.build().appendTo(outlinerPanel);
++       // RED.sidebar.info.outliner.build().appendTo(outlinerPanel);
+ 
+ 
+         RED.sidebar.addTab({
+@@ -28710,7 +28785,7 @@
+         var subflowUserCount;
+ 
+         if (node === null) {
+-            RED.sidebar.info.outliner.select(null);
++            //RED.sidebar.info.outliner.select(null);
+             propertiesPanelHeaderIcon.empty();
+             propertiesPanelHeaderLabel.text("");
+             propertiesPanelHeaderReveal.hide();
+@@ -28719,7 +28794,7 @@
+         } else if (Array.isArray(node)) {
+             // Multiple things selected
+             // - hide help and info sections
+-            RED.sidebar.info.outliner.select(node);
++            //RED.sidebar.info.outliner.select(node);
+ 
+             propertiesPanelHeaderIcon.empty();
+             RED.utils.createNodeIcon({type:"_selection_"}).appendTo(propertiesPanelHeaderIcon);
+@@ -28766,7 +28841,7 @@
+         } else {
+             // A single 'thing' selected.
+ 
+-            RED.sidebar.info.outliner.select(node);
++           // RED.sidebar.info.outliner.select(node);
+ 
+             // Check to see if this is a subflow or subflow instance
+             var subflowRegex = /^subflow(:(.+))?$/.exec(node.type);
+@@ -28802,7 +28877,7 @@
+                 objectType = "group";
+             }
+             $(propRow.children()[0]).text(RED._("sidebar.info."+objectType))
+-            RED.utils.createObjectElement(node.id,{sourceId: node.id}).appendTo(propRow.children()[1]);
++            RED.utils.createObjectElement(node.label|| node.id,{sourceId: node.id}).appendTo(propRow.children()[1]);
+ 
+             if (node.type === "tab" || node.type === "subflow") {
+                 // If nothing is selected, but we're on a flow or subflow tab.
+@@ -29255,6 +29330,10 @@
+                 } else {
+                     RED.workspaces.show(n.id, null, true);
+                 }
++            });
++            RED.popover.tooltip(toggleVisibleButton, function () {
++                var isHidden = !div.hasClass("red-ui-info-outline-item-hidden");
++                return RED._("sidebar.info." + (isHidden ? "hideFlow" : "showFlow"));
+             });
+         }
+         if (n.type !== 'subflow') {
+@@ -29734,6 +29813,9 @@
+                 objects[n.id].children = missingParents[n.id];
+                 delete missingParents[n.id]
+             }
++            if (objects[n.id].children.length === 0) {
++                objects[n.id].children.push(getEmptyItem(n.id));
++            }
+         }
+         var parent = n.g||n.z||"__global__";
+ 
+@@ -29818,7 +29900,7 @@
+  * See the License for the specific language governing permissions and
+  * limitations under the License.
+  **/
+-RED.sidebar.help = (function() {
++RED.sidebar.help = (function () {
+ 
+     var content;
+     var toolbar;
+@@ -29838,11 +29920,11 @@
+         content = document.createElement("div");
+         content.className = "red-ui-sidebar-info"
+ 
+-        toolbar = $("<div>", {class:"red-ui-sidebar-header red-ui-info-toolbar"}).appendTo(content);
++        toolbar = $("<div>", {class: "red-ui-sidebar-header red-ui-info-toolbar"}).appendTo(content);
+         $('<span class="button-group"><a id="red-ui-sidebar-help-show-toc" class="red-ui-button red-ui-button-small selected" href="#"><i class="fa fa-list-ul"></i></a></span>').appendTo(toolbar)
+         var showTOCButton = toolbar.find('#red-ui-sidebar-help-show-toc')
+-        RED.popover.tooltip(showTOCButton,RED._("sidebar.help.showTopics"));
+-        showTOCButton.on("click",function(e) {
++        RED.popover.tooltip(showTOCButton, RED._("sidebar.help.showTopics"));
++        showTOCButton.on("click", function (e) {
+             e.preventDefault();
+             if ($(this).hasClass('selected')) {
+                 hideTOC();
+@@ -29851,7 +29933,7 @@
+             }
+         });
+ 
+-        var stackContainer = $("<div>",{class:"red-ui-sidebar-help-stack"}).appendTo(content);
++        var stackContainer = $("<div>", {class: "red-ui-sidebar-help-stack"}).appendTo(content);
+ 
+         tocPanel = $("<div>", {class: "red-ui-sidebar-help-toc"}).appendTo(stackContainer);
+         var helpPanel = $("<div>").css({
+@@ -29866,11 +29948,11 @@
+         helpSearch = $('<input type="text" data-i18n="[placeholder]sidebar.help.search">').appendTo(toolbar).searchBox({
+             style: "compact",
+             delay: 100,
+-            change: function() {
++            change: function () {
+                 const searchFor = $(this).val().toLowerCase();
+                 if (searchFor) {
+                     showTOC();
+-                    treeList.treeList('filter',function(item) {
++                    treeList.treeList('filter', function (item) {
+                         if (item.depth === 0) {
+                             return true;
+                         }
+@@ -29878,32 +29960,31 @@
+                         found = found || item.subflowLabel && item.subflowLabel.toLowerCase().indexOf(searchFor) > -1;
+                         found = found || item.palleteLabel && item.palleteLabel.toLowerCase().indexOf(searchFor) > -1;
+                         return found;
+-                    },true)
++                    }, true)
+                 } else {
+-                    treeList.treeList('filter',null);
++                    treeList.treeList('filter', null);
+                     var selected = treeList.treeList('selected');
+                     if (selected.id) {
+-                        treeList.treeList('show',selected.id);
++                        treeList.treeList('show', selected.id);
+                     }
+ 
+                 }
+             }
+         })
+ 
+-        helpSection = $("<div>",{class:"red-ui-help"}).css({
+-            "padding":"6px",
++        helpSection = $("<div>", {class: "red-ui-help"}).css({
++            "padding": "6px",
+         }).appendTo(helpPanel)
+ 
+-        $('<span class="red-ui-help-info-none">'+RED._("sidebar.help.noHelp")+'</span>').appendTo(helpSection);
++        $('<span class="red-ui-help-info-none">' + RED._("sidebar.help.noHelp") + '</span>').appendTo(helpSection);
+ 
+         treeList = $("<div>").css({width: "100%"}).appendTo(tocPanel).treeList({data: []})
+         var pendingContentLoad;
+-        treeList.on('treelistselect', function(e,item) {
++        treeList.on('treelistselect', function (e, item) {
+             pendingContentLoad = item;
+             if (item.tour) {
+                 RED.tourGuide.run(item.tour);
+-            }
+-            else if (item.nodeType) {
++            } else if (item.nodeType) {
+                 showNodeTypeHelp(item.nodeType);
+             } else if (item.content) {
+                 helpSection.empty();
+@@ -29913,8 +29994,8 @@
+                     if (item.content.length === 0) {
+                         setInfoText(item.label, item.content());
+                     } else {
+-                        setInfoText(item.label, '<div class="red-ui-component-spinner red-ui-component-spinner-contain"><img src="red/images/spin.svg" /></div>',helpSection)
+-                        item.content(function(content) {
++                        setInfoText(item.label, '<div class="red-ui-component-spinner red-ui-component-spinner-contain"><img src="red/images/spin.svg" /></div>', helpSection)
++                        item.content(function (content) {
+                             if (pendingContentLoad === item) {
+                                 helpSection.empty();
+                                 setInfoText(item.label, content);
+@@ -29930,11 +30011,11 @@
+             label: RED._("sidebar.help.label"),
+             name: RED._("sidebar.help.name"),
+             iconClass: "fa fa-book",
+-            action:"core:show-help-tab",
++            action: "core:show-help-tab",
+             content: content,
+             pinned: true,
+             enableOnEdit: true,
+-            onchange: function() {
++            onchange: function () {
+                 resizeStack()
+             }
+         });
+@@ -29946,24 +30027,25 @@
+         RED.events.on('registry:node-type-removed', queueRefresh);
+         RED.events.on('subflows:change', refreshSubflow);
+ 
+-        RED.actions.add("core:show-help-tab",show);
++        RED.actions.add("core:show-help-tab", show);
+ 
+     }
+ 
+     var refreshTimer;
++
+     function queueRefresh() {
+         if (!refreshTimer) {
+-            refreshTimer = setTimeout(function() {
++            refreshTimer = setTimeout(function () {
+                 refreshTimer = null;
+                 refreshHelpIndex();
+-            },500);
++            }, 500);
+         }
+     }
+ 
+     function refreshSubflow(sf) {
+-        var item = treeList.treeList('get',"node-type:subflow:"+sf.id);
++        var item = treeList.treeList('get', "node-type:subflow:" + sf.id);
+         item.subflowLabel = sf._def.label().toLowerCase();
+-        item.treeList.replaceElement(getNodeLabel({_def:sf._def,type:sf._def.label()}));
++        item.treeList.replaceElement(getNodeLabel({_def: sf._def, type: sf._def.label()}));
+     }
+ 
+     function hideTOC() {
+@@ -29971,33 +30053,34 @@
+         if (tocButton.hasClass('selected')) {
+             tocButton.removeClass('selected');
+             panelRatio = panels.ratio();
+-            tocPanel.css({"transition":"height 0.2s"})
++            tocPanel.css({"transition": "height 0.2s"})
+             panels.ratio(0)
+-            setTimeout(function() {
+-                tocPanel.css({"transition":""})
+-            },250);
+-        }
+-    }
++            setTimeout(function () {
++                tocPanel.css({"transition": ""})
++            }, 250);
++        }
++    }
++
+     function showTOC() {
+         var tocButton = $('#red-ui-sidebar-help-show-toc')
+         if (!tocButton.hasClass('selected')) {
+             tocButton.addClass('selected');
+-            tocPanel.css({"transition":"height 0.2s"})
+-            panels.ratio(Math.max(0.3,Math.min(panelRatio,0.7)));
+-            setTimeout(function() {
+-                tocPanel.css({"transition":""})
++            tocPanel.css({"transition": "height 0.2s"})
++            panels.ratio(Math.max(0.3, Math.min(panelRatio, 0.7)));
++            setTimeout(function () {
++                tocPanel.css({"transition": ""})
+                 var selected = treeList.treeList('selected');
+                 if (selected.id) {
+-                    treeList.treeList('show',selected);
+-                }
+-            },250);
++                    treeList.treeList('show', selected);
++                }
++            }, 250);
+         }
+     }
+ 
+     function refreshHelpIndex() {
+         var modules = RED.nodes.registry.getModuleList();
+         var moduleNames = Object.keys(modules);
+-        moduleNames.sort();
++       // moduleNames.sort();
+ 
+         var nodeHelp = {
+             label: RED._("sidebar.help.nodeHelp"),
+@@ -30012,54 +30095,56 @@
+             };
+         });
+         var helpData = [
+-            {
+-                label: "Node-RED",
+-                children: [
+-                    {
+-                        id: 'changelog',
+-                        label: RED._("sidebar.help.changeLog"),
+-                        content: getChangelog
+-                    },
+-                    {
+-                        label: RED._("tourGuide.welcomeTours"),
+-                        children: tours
+-                    }
+-
+-                ]
+-            },
++            // {
++            //     label: "Node-RED",
++            //     children: [
++            //         {
++            //             id: 'changelog',
++            //             label: RED._("sidebar.help.changeLog"),
++            //             content: getChangelog
++            //         },
++            //         {
++            //             label: RED._("tourGuide.welcomeTours"),
++            //             children: tours
++            //         }
++            //
++            //     ]
++            // },
+             nodeHelp
+         ];
+-        var subflows = RED.nodes.registry.getNodeTypes().filter(function(t) {return /subflow/.test(t)});
++        var subflows = RED.nodes.registry.getNodeTypes().filter(function (t) {
++            return /subflow/.test(t)
++        });
+         if (subflows.length > 0) {
+             nodeHelp.children.push({
+                 label: RED._("menu.label.subflows"),
+                 children: []
+             })
+-            subflows.forEach(function(nodeType) {
++            subflows.forEach(function (nodeType) {
+                 var sf = RED.nodes.getType(nodeType);
+                 nodeHelp.children[0].children.push({
+-                    id:"node-type:"+nodeType,
++                    id: "node-type:" + nodeType,
+                     nodeType: nodeType,
+                     subflowLabel: sf.label().toLowerCase(),
+-                    element: getNodeLabel({_def:sf,type:sf.label()})
++                    element: getNodeLabel({_def: sf, type: sf.label()})
+                 })
+             })
+         }
+ 
+ 
+-        moduleNames.forEach(function(moduleName) {
++        moduleNames.forEach(function (moduleName) {
+             const module = modules[moduleName];
+             const nodeTypes = [];
+             const moduleSets = module.sets;
+             const setNames = Object.keys(moduleSets);
+-            setNames.forEach(function(setName) {
++            setNames.forEach(function (setName) {
+                 const moduleSet = moduleSets[setName];
+-                moduleSet.types.forEach(function(nodeType) {
+-                    if ($("script[data-help-name='"+nodeType+"']").length) {
+-                        const n =  {_def:RED.nodes.getType(nodeType),type:nodeType}
++                moduleSet.types.forEach(function (nodeType) {
++                    if ($("script[data-help-name='" + nodeType + "']").length) {
++                        const n = {_def: RED.nodes.getType(nodeType), type: nodeType}
+                         n.name = getNodePaletteLabel(n);
+                         nodeTypes.push({
+-                            id: "node-type:"+nodeType,
++                            id: "node-type:" + nodeType,
+                             nodeType: nodeType,
+                             palleteLabel: n.name,
+                             element: getNodeLabel(n)
+@@ -30068,7 +30153,7 @@
+                 })
+             })
+             if (nodeTypes.length > 0) {
+-                nodeTypes.sort(function(A,B) {
++                nodeTypes.sort(function (A, B) {
+                     return A.nodeType.localeCompare(B.nodeType)
+                 })
+                 nodeHelp.children.push({
+@@ -30079,24 +30164,33 @@
+                 })
+             }
+         });
+-        treeList.treeList("data",helpData);
++        treeList.treeList("data", helpData);
+     }
+ 
+     function getNodePaletteLabel(n) {
+         let label = n.name;
+-        if (!label && n._def && n._def.paletteLabel) {
+-            try {
+-                label = (typeof n._def.paletteLabel === "function" ? n._def.paletteLabel.call(n._def) : n._def.paletteLabel)||"";
+-            } catch (err) {
++
++        if (!label && n._def) {
++            if(n._def.paletteLabel){
++                try {
++                    label = (typeof n._def.paletteLabel === "function" ? n._def.paletteLabel.call(n._def) : n._def.paletteLabel) || "";
++                } catch (err) {
++                }
++            }
++            // else if(n._def.label) {
++            //     label = n._def.label;
++            // }
++            else if(n._def.name) {
++                label = n._def.name;
+             }
+         }
+         return label || n.type;
+     }
+ 
+     function getNodeLabel(n) {
+-        const div = $('<div>',{class:"red-ui-node-list-item"});
++        const div = $('<div>', {class: "red-ui-node-list-item"});
+         const icon = RED.utils.createNodeIcon(n).appendTo(div);
+-        $('<div>',{class:"red-ui-node-label"}).text(getNodePaletteLabel(n)).appendTo(icon);
++        $('<div>', {class: "red-ui-node-label"}).text(getNodePaletteLabel(n)).appendTo(icon);
+         return div;
+     }
+ 
+@@ -30107,18 +30201,20 @@
+         var m = /^subflow(:(.+))?$/.exec(nodeType);
+         if (m && m[2]) {
+             var subflowNode = RED.nodes.subflow(m[2]);
+-            helpText = (RED.utils.renderMarkdown(subflowNode.info||"")||('<span class="red-ui-help-info-none">'+RED._("sidebar.info.none")+'</span>'));
++            helpText = (RED.utils.renderMarkdown(subflowNode.info || "") || ('<span class="red-ui-help-info-none">' + RED._("sidebar.info.none") + '</span>'));
+             title = subflowNode.name || nodeType;
+         } else {
+-            helpText = RED.nodes.getNodeHelp(nodeType)||('<span class="red-ui-help-info-none">'+RED._("sidebar.info.none")+'</span>');
++            helpText = RED.nodes.getNodeHelp(nodeType) || ('<span class="red-ui-help-info-none">' + RED._("sidebar.info.none") + '</span>');
+             var _def = RED.nodes.registry.getNodeType(nodeType);
+-            title = (_def && _def.paletteLabel)?_def.paletteLabel:nodeType;
++            title = (_def && _def.paletteLabel) ? _def.paletteLabel : nodeType;
+             if (typeof title === "function") {
+                 try {
+                     title = _def.paletteLabel.call(_def);
+-                } catch(err) {
+-                    title = nodeType;
+-                }
++                } catch (err) {
++                    title = _def.name || nodeType;
++                }
++            }else {
++                title = _def.name || nodeType;
+             }
+         }
+         setInfoText(title, helpText);
+@@ -30127,8 +30223,8 @@
+         if (ratio > 0.7) {
+             panels.ratio(0.7)
+         }
+-        treeList.treeList("show","node-type:"+nodeType)
+-        treeList.treeList("select","node-type:"+nodeType, false);
++        treeList.treeList("show", "node-type:" + nodeType)
++        treeList.treeList("select", "node-type:" + nodeType, false);
+ 
+     }
+ 
+@@ -30145,10 +30241,10 @@
+ 
+     // TODO: DRY - projects.js
+     function addTargetToExternalLinks(el) {
+-        $(el).find("a").each(function(el) {
++        $(el).find("a").each(function (el) {
+             var href = $(this).attr('href');
+             if (/^https?:/.test(href)) {
+-                $(this).attr('target','_blank');
++                $(this).attr('target', '_blank');
+             }
+         });
+         return el;
+@@ -30157,28 +30253,30 @@
+     function setInfoText(title, infoText) {
+         helpSection.empty();
+         if (title) {
+-            $("<h1>",{class:"red-ui-help-title"}).text(title).appendTo(helpSection);
+-        }
+-        var info = addTargetToExternalLinks($('<div class="red-ui-help"><span class="red-ui-text-bidi-aware" dir=\"'+RED.text.bidi.resolveBaseTextDir(infoText)+'">'+infoText+'</span></div>')).appendTo(helpSection);
+-        info.find(".red-ui-text-bidi-aware").contents().filter(function() { return this.nodeType === 3 && this.textContent.trim() !== "" }).wrap( "<span></span>" );
++            $("<h1>", {class: "red-ui-help-title"}).text(title).appendTo(helpSection);
++        }
++        var info = addTargetToExternalLinks($('<div class="red-ui-help"><span class="red-ui-text-bidi-aware" dir=\"' + RED.text.bidi.resolveBaseTextDir(infoText) + '">' + infoText + '</span></div>')).appendTo(helpSection);
++        info.find(".red-ui-text-bidi-aware").contents().filter(function () {
++            return this.nodeType === 3 && this.textContent.trim() !== ""
++        }).wrap("<span></span>");
+         var foldingHeader = "H3";
+         info.find(foldingHeader).wrapInner('<a class="red-ui-help-info-header expanded" href="#"></a>')
+-            .find("a").prepend('<i class="fa fa-angle-right">').on("click", function(e) {
+-                e.preventDefault();
+-                var isExpanded = $(this).hasClass('expanded');
+-                var el = $(this).parent().next();
+-                while(el.length === 1 && el[0].nodeName !== foldingHeader) {
+-                    el.toggle(!isExpanded);
+-                    el = el.next();
+-                }
+-                $(this).toggleClass('expanded',!isExpanded);
+-            })
++            .find("a").prepend('<i class="fa fa-angle-right">').on("click", function (e) {
++            e.preventDefault();
++            var isExpanded = $(this).hasClass('expanded');
++            var el = $(this).parent().next();
++            while (el.length === 1 && el[0].nodeName !== foldingHeader) {
++                el.toggle(!isExpanded);
++                el = el.next();
++            }
++            $(this).toggleClass('expanded', !isExpanded);
++        })
+         helpSection.parent().scrollTop(0);
+     }
+ 
+-    function set(html,title) {
++    function set(html, title) {
+         $(helpSection).empty();
+-        setInfoText(title,html);
++        setInfoText(title, html);
+         hideTOC();
+         show();
+     }
+@@ -30192,19 +30290,20 @@
+                 var node = selection.nodes[0];
+                 if (node.type === "subflow" && node.direction) {
+                     // ignore subflow virtual ports
+-                } else if (node.type !== 'group' && node.type !== 'junction'){
++                } else if (node.type !== 'group' && node.type !== 'junction') {
+                     showNodeTypeHelp(node.type);
+                 }
+             }
+         }
+     }
+-    RED.events.on("view:selection-changed",refreshSelection);
++
++    RED.events.on("view:selection-changed", refreshSelection);
+ 
+     function getChangelog(done) {
+-        $.get('red/about', function(data) {
++        $.get('red/about', function (data) {
+             // data will be strictly markdown. Any HTML should be escaped.
+             data = RED.utils.sanitize(data);
+-            RED.tourGuide.load("./tours/welcome.js", function(err, tour) {
++            RED.tourGuide.load("./tours/welcome.js", function (err, tour) {
+                 var tourHeader = '<div><img width="50px" src="red/images/node-red-icon.svg" /></div>';
+                 if (tour) {
+                     var currentVersionParts = RED.settings.version.split(".");
+@@ -30213,22 +30312,25 @@
+                         tourHeader = '<div><button type="button" onclick="RED.actions.invoke(\'core:show-welcome-tour\')" class="red-ui-button">' + RED._("tourGuide.takeATour") + '</button></div>';
+                     }
+                 }
+-                var aboutHeader = '<div style="text-align:center;">'+tourHeader+'</div>'
+-                done(aboutHeader+RED.utils.renderMarkdown(data))
++                var aboutHeader = '<div style="text-align:center;">' + tourHeader + '</div>'
++                done(aboutHeader + RED.utils.renderMarkdown(data))
+             });
+ 
+         });
+     }
++
+     function showAbout() {
+-        treeList.treeList("show","changelog")
+-        treeList.treeList("select","changelog");
++        treeList.treeList("show", "changelog")
++        treeList.treeList("select", "changelog");
+         show();
+     }
++
+     function showWelcomeTour(lastSeenVersion, done) {
+-        done = done || function() {};
+-        RED.tourGuide.load("./tours/welcome.js", function(err, tour) {
++        done = done || function () {
++        };
++        RED.tourGuide.load("./tours/welcome.js", function (err, tour) {
+             if (err) {
+-                console.warn("Failed to load welcome tour",err);
++                console.warn("Failed to load welcome tour", err);
+                 done()
+                 return;
+             }
+@@ -30268,13 +30370,14 @@
+                     }
+                 }
+             }
+-            RED.tourGuide.run("./tours/welcome.js", function(err) {
++            RED.tourGuide.run("./tours/welcome.js", function (err) {
+                 RED.settings.set("editor.tours.welcome", RED.settings.version)
+                 done()
+             })
+         })
+ 
+     }
++
+     RED.actions.add("core:show-about", showAbout);
+     RED.actions.add("core:show-welcome-tour", showWelcomeTour);
+ 
+@@ -30469,7 +30572,7 @@
+                 });
+                 nodeDiv.on('dblclick',function(e) {
+                     e.stopPropagation();
+-                    RED.editor.editConfig("", node.type, node.id);
++                    RED.editor.editConfig("",  node.type, node.id);
+                 });
+                 var userArray = node.users.map(function(n) { return n.id });
+                 nodeDiv.on('mouseover',function(e) {
+@@ -30534,16 +30637,16 @@
+     }
+ 
+     function init() {
+-        RED.sidebar.addTab({
+-            id: "config",
+-            label: RED._("sidebar.config.label"),
+-            name: RED._("sidebar.config.name"),
+-            content: content,
+-            toolbar: toolbar,
+-            iconClass: "fa fa-cog",
+-            action: "core:show-config-tab",
+-            onchange: function() { refreshConfigNodeList(); }
+-        });
++        // RED.sidebar.addTab({
++        //     id: "config",
++        //     label: RED._("sidebar.config.label"),
++        //     name: RED._("sidebar.config.name"),
++        //     content: content,
++        //     toolbar: toolbar,
++        //     iconClass: "fa fa-cog",
++        //     action: "core:show-config-tab",
++        //     onchange: function() { refreshConfigNodeList(); }
++        // });
+         RED.actions.add("core:show-config-tab", function() {RED.sidebar.show('config')});
+         RED.actions.add("core:select-all-config-nodes", function() {
+             $(content).find(".red-ui-palette-node").addClass("selected");
+@@ -30807,25 +30910,26 @@
+             })
+         RED.popover.tooltip(manualRefreshFlow,RED._("sidebar.context.refrsh"));
+ 
+-        globalSection = sections.add({
+-            title: RED._("sidebar.context.global"),
+-            collapsible: true
+-        });
+-        globalSection.expand();
+-        globalSection.content.css({height:"100%"});
+-        globalSection.timestamp = $('<div class="red-ui-sidebar-context-updated">&nbsp;</div>').appendTo(globalSection.content);
+-        var table = $('<table class="red-ui-info-table"></table>').appendTo(globalSection.content);
+-        globalSection.table = $('<tbody>').appendTo(table);
+-
+-        bg = $('<div style="float: right"></div>').appendTo(globalSection.header);
+-        $('<button class="red-ui-button red-ui-button-small"><i class="fa fa-refresh"></i></button>')
+-            .appendTo(bg)
+-            .on("click", function(evt) {
+-                evt.stopPropagation();
+-                evt.preventDefault();
+-                updateEntry(globalSection,"context/global","global");
+-            })
+-        RED.popover.tooltip(bg,RED._("sidebar.context.refrsh"));
++        // globalSection = sections.add({
++        //     title: RED._("sidebar.context.global"),
++        //     collapsible: true
++        // });
++        // globalSection.expand();
++        // globalSection.content.css({height:"100%"});
++        // globalSection.timestamp = $('<div class="red-ui-sidebar-context-updated">&nbsp;</div>').appendTo(globalSection.content);
++        // var table = $('<table class="red-ui-info-table"></table>').appendTo(globalSection.content);
++        // globalSection.table = $('<tbody>').appendTo(table);
++        //
++        // bg = $('<div style="float: right"></div>').appendTo(globalSection.header);
++        // $('<button class="red-ui-button red-ui-button-small"><i class="fa fa-refresh"></i></button>')
++        //     .appendTo(bg)
++        //     .on("click", function(evt) {
++        //         evt.stopPropagation();
++        //         evt.preventDefault();
++        //         updateEntry(globalSection,"context/global","global");
++        //     })
++        //
++        // RED.popover.tooltip(bg,RED._("sidebar.context.refrsh"));
+ 
+         RED.actions.add("core:show-context-tab",show);
+ 
+@@ -30850,16 +30954,16 @@
+             updateFlow(RED.nodes.workspace(event.workspace));
+         })
+ 
+-        $(globalSection.table).empty();
+-        $('<tr class="red-ui-help-info-row red-ui-search-empty blank" colspan="2"><td data-i18n="sidebar.context.refresh"></td></tr>').appendTo(globalSection.table).i18n();
+-        globalSection.timestamp.html("&nbsp;");
++        // $(globalSection.table).empty();
++        // $('<tr class="red-ui-help-info-row red-ui-search-empty blank" colspan="2"><td data-i18n="sidebar.context.refresh"></td></tr>').appendTo(globalSection.table).i18n();
++        // globalSection.timestamp.html("&nbsp;");
+     }
+ 
+     function updateNode(node,force) {
+         currentNode = node;
+         if (force || nodeAutoRefresh.prop("checked")) {
+             if (node) {
+-                updateEntry(nodeSection,"context/node/"+node.id,node.id);
++                updateEntry(nodeSection,"context/flow/"+node.z+"/node/"+node.id,node.id);
+             } else {
+                 updateEntry(nodeSection)
+             }
+@@ -31455,7 +31559,7 @@
+             packageList.editableList('empty');
+ 
+             $(".red-ui-palette-module-shade-status").text(RED._('palette.editor.loading'));
+-            var catalogues = RED.settings.theme('palette.catalogues')||['https://catalogue.nodered.org/catalogue.json'];
++            var catalogues = RED.settings.theme('palette.catalogues')||[];
+             catalogueLoadStatus = [];
+             catalogueLoadErrors = false;
+             catalogueCount = catalogues.length;
+@@ -32309,11 +32413,13 @@
+         var hasChanged;
+         if (node.type.indexOf("subflow:")===0) {
+             subflow = RED.nodes.subflow(node.type.substring(8));
+-            isValid = subflow.valid;
+-            hasChanged = subflow.changed;
+-            if (isValid === undefined) {
+-                isValid = validateNode(subflow);
++            if (subflow){
++                isValid = subflow.valid;
+                 hasChanged = subflow.changed;
++                if (isValid === undefined) {
++                    isValid = validateNode(subflow);
++                    hasChanged = subflow.changed;
++                }
+             }
+             validationErrors = validateNodeProperties(node, node._def.defaults, node);
+             node.valid = isValid && validationErrors.length === 0;
+@@ -32502,6 +32608,7 @@
+             var valid = validateNodeProperty(node, defaults, property,value);
+             if (((typeof valid) === "string") || !valid) {
+                 input.addClass("input-error");
++                input.next(".red-ui-typedInput-container").addClass("input-error");
+                 if ((typeof valid) === "string") {
+                     var tooltip = input.data("tooltip");
+                     if (tooltip) {
+@@ -32514,6 +32621,7 @@
+                 }
+             } else {
+                 input.removeClass("input-error");
++                input.next(".red-ui-typedInput-container").removeClass("input-error");
+                 var tooltip = input.data("tooltip");
+                 if (tooltip) {
+                     input.data("tooltip", null);
+@@ -32920,6 +33028,8 @@
+                     } catch(err) {
+                         console.log("Definition error: "+node.type+".paletteLabel",err);
+                     }
++                }else {
++                    label = node._def.name||node.type;
+                 }
+                 if (i === editStack.length-1) {
+                     if (RED.nodes.node(node.id)) {
+@@ -33368,7 +33478,7 @@
+             show: function() {
+                 if (editing_node) {
+                     RED.sidebar.info.refresh(editing_node);
+-                    RED.sidebar.help.show(editing_node.type, false);
++                    RED.sidebar.help.show( editing_node.type, false);
+                     //ensure focused element is NOT body (for keyboard scope to operate correctly)
+                     if (document.activeElement.tagName === 'BODY') {
+                         $('#red-ui-editor-stack').trigger('focus')
+@@ -36863,6 +36973,9 @@
+                         var currentExpression = expressionEditor.getValue();
+                         var expr;
+                         var usesContext = false;
++                        var usesEnv = false;
++                        var usesMoment = false;
++                        var usesClone = false;
+                         var legacyMode = /(^|[^a-zA-Z0-9_'".])msg([^a-zA-Z0-9_'"]|$)/.test(currentExpression);
+                         $(".red-ui-editor-type-expression-legacy").toggle(legacyMode);
+                         try {
+@@ -36875,6 +36988,18 @@
+                                 usesContext = true;
+                                 return null;
+                             });
++                            expr.assign("env", function(name) {
++                                usesEnv = true;
++                                return null;
++                            });
++                            expr.assign("moment", function(name) {
++                                usesMoment = true;
++                                return null;
++                            });
++                            expr.assign("clone", function(name) {
++                                usesClone = true;
++                                return null;
++                            });
+                         } catch(err) {
+                             testResultEditor.setValue(RED._("expressionEditor.errors.invalid-expr",{message:err.message}),-1);
+                             return;
+@@ -36890,6 +37015,18 @@
+                             var result = expr.evaluate(legacyMode?{msg:parsedData}:parsedData);
+                             if (usesContext) {
+                                 testResultEditor.setValue(RED._("expressionEditor.errors.context-unsupported"),-1);
++                                return;
++                            }
++                            if (usesEnv) {
++                                testResultEditor.setValue(RED._("expressionEditor.errors.env-unsupported"),-1);
++                                return;
++                            }
++                            if (usesMoment) {
++                                testResultEditor.setValue(RED._("expressionEditor.errors.moment-unsupported"),-1);
++                                return;
++                            }
++                            if (usesClone) {
++                                testResultEditor.setValue(RED._("expressionEditor.errors.clone-unsupported"),-1);
+                                 return;
+                             }
+ 
+@@ -38401,6 +38538,9 @@
+ 
+     //TODO: get from externalModules.js  For now this is enough for feature parity with ACE (and then some).
+     const knownModules = {
++      "node-red-func": {package: "node-red", module: "function", path: "node-red/function.d.ts" }
++    };
++    const bk={
+         "assert": {package: "node", module: "assert", path: "node/assert.d.ts" },
+         "async_hooks": {package: "node", module: "async_hooks", path: "node/async_hooks.d.ts" },
+         "buffer": {package: "node", module: "buffer", path: "node/buffer.d.ts" },
+@@ -38443,7 +38583,9 @@
+         "node-red-util": {package: "node-red", module: "util", path: "node-red/util.d.ts" },
+         "node-red-func": {package: "node-red", module: "func", path: "node-red/func.d.ts" },
+     }
+-    const defaultServerSideTypes = [ knownModules["node-red-util"], knownModules["node-red-func"], knownModules["globals"], knownModules["console"], knownModules["buffer"] ];
++    const defaultServerSideTypes = [
++        knownModules["node-red-func"]
++    ];
+ 
+     const modulesCache = {};
+ 
+@@ -38885,6 +39027,7 @@
+             }
+         }
+ 
++
+         function setupJS(_monaco) {
+             var createJSSnippets = function(range) {
+                 return [
+@@ -38899,71 +39042,71 @@
+                     createMonacoCompletionItem("forof", 'for (const ${1:iterator} of ${2:object}) {\n\t${3}\n}','for of',range),
+                     createMonacoCompletionItem("function", 'function ${1:methodName}(${2:arguments}) {\n\t${3}\n}','Function Declaration',range),
+                     createMonacoCompletionItem("func (anonymous function)", 'var ${1:fn} = function(${2:arguments}) {\n\t${3}\n}','Function Expression',range),
+-                    createMonacoCompletionItem("pt (prototype)", '${1:ClassName}.prototype.${2:methodName} = function(${3:arguments}) {\n\t${4}\n}','prototype',range),
+-                    createMonacoCompletionItem("iife", '(function(${1:arg}) {\n\t${1}\n})(${1:arg});','immediately-invoked function expression',range),
+-                    createMonacoCompletionItem("call (function call)", '${1:methodName}.call(${2:context}, ${3:arguments})','function call',range),
+-                    createMonacoCompletionItem("apply (function apply)", '${1:methodName}.apply(${2:context}, [${3:arguments}])','function apply',range),
++                    // createMonacoCompletionItem("pt (prototype)", '${1:ClassName}.prototype.${2:methodName} = function(${3:arguments}) {\n\t${4}\n}','prototype',range),
++                    // createMonacoCompletionItem("iife", '(function(${1:arg}) {\n\t${1}\n})(${1:arg});','immediately-invoked function expression',range),
++                    // createMonacoCompletionItem("call (function call)", '${1:methodName}.call(${2:context}, ${3:arguments})','function call',range),
++                    // createMonacoCompletionItem("apply (function apply)", '${1:methodName}.apply(${2:context}, [${3:arguments}])','function apply',range),
+                     createMonacoCompletionItem("jsonparse", 'JSON.parse(${1:json});','JSON.parse',range),
+                     createMonacoCompletionItem("jsonstringify", 'JSON.stringify(${1:obj});','JSON.stringify',range),
+-                    createMonacoCompletionItem("setinterval", 'setInterval(function() {\n\t${2}\n}, ${1:delay});','setInterval',range),
+-                    createMonacoCompletionItem("settimeout", 'setTimeout(function() {\n\t${2}\n}, ${1:delay});','setTimeout',range),
+-                    createMonacoCompletionItem("node.log", 'node.log(${1:"info"});','Write an info message to the console (not sent to sidebar)',range),
+-                    createMonacoCompletionItem("node.warn", 'node.warn(${1:"my warning"});','Write a warning to the console and debug sidebar',range),
+-                    createMonacoCompletionItem("node.error", 'node.error(${1:"my error message"}, ${2:msg});','Send an error to the console and debug sidebar. To trigger a Catch node on the same tab, the function should call `node.error` with the original message as a second argument',range),
+-                    createMonacoCompletionItem("node.send", 'node.send(${1:msg});','async send a msg to the next node',range),
+-                    createMonacoCompletionItem("node.send (multiple)", 'var ${1:msg1} = {payload:${2:1}};\nvar ${3:msg2} = {payload:${4:2}};\nnode.send([[${1:msg1}, ${3:msg2}]]);','send 1 or more messages out of 1 output',range),
+-                    createMonacoCompletionItem("node.send (multiple outputs)", 'var ${1:msg1} = {payload:${2:1}};\nvar ${3:msg2} = {payload:${4:2}};\nnode.send([${1:msg1}, ${3:msg2}]);','send more than 1 message out of multiple outputs',range),
+-                    createMonacoCompletionItem("node.status", 'node.status({fill:"${1|red,green,yellow,blue,grey|}",shape:"${2|ring,dot|}",text:"${3:message}"});','Set the status icon and text underneath the function node',range),
+-                    createMonacoCompletionItem("get (node context)", 'context.get("${1:name}");','Get a value from node context',range),
+-                    createMonacoCompletionItem("set (node context)", 'context.set("${1:name}", ${1:value});','Set a value in node context',range),
+-                    createMonacoCompletionItem("get (flow context)", 'flow.get("${1:name}");','Get a value from flow context',range),
+-                    createMonacoCompletionItem("set (flow context)", 'flow.set("${1:name}", ${1:value});','Set a value in flow context',range),
+-                    createMonacoCompletionItem("get (global context)", 'global.get("${1:name}");','Get a value from global context',range),
+-                    createMonacoCompletionItem("set (global context)", 'global.set("${1:name}", ${1:value});','Set a value in global context',range),
+-                    createMonacoCompletionItem("get (env)", 'env.get("${1|NR_NODE_ID,NR_NODE_NAME,NR_NODE_PATH,NR_GROUP_ID,NR_GROUP_NAME,NR_FLOW_ID,NR_FLOW_NAME|}");','Get env variable value',range),
+-                    createMonacoCompletionItem("cloneMessage (RED.util)", 'RED.util.cloneMessage(${1:msg});',
+-                        ["```typescript",
+-                        "RED.util.cloneMessage<T extends registry.NodeMessage>(msg: T): T",
+-                        "```",
+-                        "Safely clones a message object. This handles msg.req/msg.res objects that must not be cloned\n",
+-                        "*@param* `msg` — the msg object\n"],
+-                        range),
+-                    createMonacoCompletionItem("getObjectProperty (RED.util)", 'RED.util.getObjectProperty(${1:msg},${2:prop});',
+-                        ["```typescript",
+-                        "RED.util.getObjectProperty(msg: object, expr: string): any;",
+-                        "```",
+-                        "Gets a property of an object\n",
+-                        "*@param* `msg` — the msg object\n",
+-                        "*@param* `prop` — the msg object"],
+-                        range),
+-                    createMonacoCompletionItem("setObjectProperty (RED.util)", 'RED.util.setObjectProperty(${1:msg},${2:prop},${3:value},${4:createMissing});',
+-                        ["```typescript",
+-                        "RED.util.setObjectProperty(msg: object, prop: string, value: any, createMissing?: boolean): boolean",
+-                        "```",
+-                        "Sets a property of an object\n",
+-                        "`msg` — the object\n",
+-                        "`prop` — the property expression\n",
+-                        "`value` — the value to set\n",
+-                        "`createMissing` — whether to create missing parent properties"],
+-                        range),
+-                    createMonacoCompletionItem("getMessageProperty (RED.util)", 'RED.util.getMessageProperty(${1:msg},${2:prop});',
+-                        ["```typescript",
+-                        "RED.util.getMessageProperty(msg: object, expr: string): any;",
+-                        "```",
+-                        "Gets a property of an object\n",
+-                        "*@param* `msg` — the msg object\n",
+-                        "*@param* `prop` — the msg object"],
+-                        range),
+-                    createMonacoCompletionItem("setMessageProperty (RED.util)", 'RED.util.setMessageProperty(${1:msg},${2:prop},${3:value},${4:createMissing});',
+-                        ["```typescript",
+-                        "RED.util.setMessageProperty(msg: object, prop: string, value: any, createMissing?: boolean): boolean",
+-                        "```",
+-                        "Sets a property of an object\n",
+-                        "`msg` — the object\n",
+-                        "`prop` — the property expression\n",
+-                        "`value` — the value to set\n",
+-                        "`createMissing` — whether to create missing parent properties"],
+-                        range),
++                    // createMonacoCompletionItem("setinterval", 'setInterval(function() {\n\t${2}\n}, ${1:delay});','setInterval',range),
++                    // createMonacoCompletionItem("settimeout", 'setTimeout(function() {\n\t${2}\n}, ${1:delay});','setTimeout',range),
++                    // createMonacoCompletionItem("node.log", 'node.log(${1:"info"});','Write an info message to the console (not sent to sidebar)',range),
++                    // createMonacoCompletionItem("node.warn", 'node.warn(${1:"my warning"});','Write a warning to the console and debug sidebar',range),
++                    // createMonacoCompletionItem("node.error", 'node.error(${1:"my error message"}, ${2:msg});','Send an error to the console and debug sidebar. To trigger a Catch node on the same tab, the function should call `node.error` with the original message as a second argument',range),
++                    // createMonacoCompletionItem("node.send", 'node.send(${1:msg});','async send a msg to the next node',range),
++                    // createMonacoCompletionItem("node.send (multiple)", 'var ${1:msg1} = {payload:${2:1}};\nvar ${3:msg2} = {payload:${4:2}};\nnode.send([[${1:msg1}, ${3:msg2}]]);','send 1 or more messages out of 1 output',range),
++                    // createMonacoCompletionItem("node.send (multiple outputs)", 'var ${1:msg1} = {payload:${2:1}};\nvar ${3:msg2} = {payload:${4:2}};\nnode.send([${1:msg1}, ${3:msg2}]);','send more than 1 message out of multiple outputs',range),
++                    // createMonacoCompletionItem("node.status", 'node.status({fill:"${1|red,green,yellow,blue,grey|}",shape:"${2|ring,dot|}",text:"${3:message}"});','Set the status icon and text underneath the function node',range),
++                    // createMonacoCompletionItem("get (node context)", 'context.get("${1:name}");','Get a value from node context',range),
++                    // createMonacoCompletionItem("set (node context)", 'context.set("${1:name}", ${1:value});','Set a value in node context',range),
++                    // createMonacoCompletionItem("get (flow context)", 'flow.get("${1:name}");','Get a value from flow context',range),
++                    // createMonacoCompletionItem("set (flow context)", 'flow.set("${1:name}", ${1:value});','Set a value in flow context',range),
++                    // createMonacoCompletionItem("get (global context)", 'global.get("${1:name}");','Get a value from global context',range),
++                    // createMonacoCompletionItem("set (global context)", 'global.set("${1:name}", ${1:value});','Set a value in global context',range),
++                    // createMonacoCompletionItem("get (env)", 'env.get("${1|NR_NODE_ID,NR_NODE_NAME,NR_NODE_PATH,NR_GROUP_ID,NR_GROUP_NAME,NR_FLOW_ID,NR_FLOW_NAME|}");','Get env variable value',range),
++                    // createMonacoCompletionItem("cloneMessage (RED.util)", 'RED.util.cloneMessage(${1:msg});',
++                    //     ["```typescript",
++                    //     "RED.util.cloneMessage<T extends registry.NodeMessage>(msg: T): T",
++                    //     "```",
++                    //     "Safely clones a message object. This handles msg.req/msg.res objects that must not be cloned\n",
++                    //     "*@param* `msg` — the msg object\n"],
++                    //     range),
++                    // createMonacoCompletionItem("getObjectProperty (RED.util)", 'RED.util.getObjectProperty(${1:msg},${2:prop});',
++                    //     ["```typescript",
++                    //     "RED.util.getObjectProperty(msg: object, expr: string): any;",
++                    //     "```",
++                    //     "Gets a property of an object\n",
++                    //     "*@param* `msg` — the msg object\n",
++                    //     "*@param* `prop` — the msg object"],
++                    //     range),
++                    // createMonacoCompletionItem("setObjectProperty (RED.util)", 'RED.util.setObjectProperty(${1:msg},${2:prop},${3:value},${4:createMissing});',
++                    //     ["```typescript",
++                    //     "RED.util.setObjectProperty(msg: object, prop: string, value: any, createMissing?: boolean): boolean",
++                    //     "```",
++                    //     "Sets a property of an object\n",
++                    //     "`msg` — the object\n",
++                    //     "`prop` — the property expression\n",
++                    //     "`value` — the value to set\n",
++                    //     "`createMissing` — whether to create missing parent properties"],
++                    //     range),
++                    // createMonacoCompletionItem("getMessageProperty (RED.util)", 'RED.util.getMessageProperty(${1:msg},${2:prop});',
++                    //     ["```typescript",
++                    //     "RED.util.getMessageProperty(msg: object, expr: string): any;",
++                    //     "```",
++                    //     "Gets a property of an object\n",
++                    //     "*@param* `msg` — the msg object\n",
++                    //     "*@param* `prop` — the msg object"],
++                    //     range),
++                    // createMonacoCompletionItem("setMessageProperty (RED.util)", 'RED.util.setMessageProperty(${1:msg},${2:prop},${3:value},${4:createMissing});',
++                    //     ["```typescript",
++                    //     "RED.util.setMessageProperty(msg: object, prop: string, value: any, createMissing?: boolean): boolean",
++                    //     "```",
++                    //     "Sets a property of an object\n",
++                    //     "`msg` — the object\n",
++                    //     "`prop` — the property expression\n",
++                    //     "`value` — the value to set\n",
++                    //     "`createMissing` — whether to create missing parent properties"],
++                    //     range),
+                 ];
+             }
+ 
+@@ -39280,12 +39423,14 @@
+                 }
+                 Object.values(loadExtraModules).forEach(function(m) {
+                     _loadModuleDTS(m, false, loadedLibs, function(err, extraLib) {
++
+                         loadList = loadList.filter(function(e) {return e.module != extraLib.module} );
+                         if(loadList.length == 0) {
+                             var _imports = imports.join("");
+                             var _defs  = "\ndeclare global {\n" + defs.join("") + "\n}";
+                             var libSource = _imports + _defs;
+                             setTimeout(function() {
++                                console.log(libSource,file)
+                                 loadedLibs.JS[id] = monaco.languages.typescript.javascriptDefaults.addExtraLib(libSource, file);
+                             }, 500);
+                         }
+@@ -40291,13 +40436,13 @@
+             // IE11 workaround
+             // IE does not support data uri scheme for downloading data
+             var blob = new Blob([data], {
+-                type: "data:text/plain;charset=utf-8"
++                type: "data:application/json;charset=utf-8"
+             });
+             navigator.msSaveBlob(blob, file);
+         }
+         else {
+             var element = document.createElement('a');
+-            element.setAttribute('href', 'data:text/plain;charset=utf-8,' + encodeURIComponent(data));
++            element.setAttribute('href', 'data:application/json;charset=utf-8,' + encodeURIComponent(data));
+             element.setAttribute('download', file);
+             element.style.display = 'none';
+             document.body.appendChild(element);
+@@ -40486,7 +40631,7 @@
+                 '<span id="red-ui-clipboard-dialog-export-rng-group" class="button-group">'+
+                     '<a id="red-ui-clipboard-dialog-export-rng-selected" class="red-ui-button toggle" href="#" data-i18n="clipboard.export.selected"></a>'+
+                     '<a id="red-ui-clipboard-dialog-export-rng-flow" class="red-ui-button toggle" href="#" data-i18n="clipboard.export.current"></a>'+
+-                    '<a id="red-ui-clipboard-dialog-export-rng-full" class="red-ui-button toggle" href="#" data-i18n="clipboard.export.all"></a>'+
++                    // '<a id="red-ui-clipboard-dialog-export-rng-full" class="red-ui-button toggle" href="#" data-i18n="clipboard.export.all"></a>'+
+                 '</span>'+
+             '</div>'+
+             '<div class="red-ui-clipboard-dialog-box">'+
+@@ -40537,14 +40682,15 @@
+                         '</div>'+
+                     '</div>'+
+                 '</div>'+
+-            '</div>'+
+-            '<div class="form-row">'+
+-                '<label style="width:auto;margin-right: 10px;" data-i18n="clipboard.import.import"></label>'+
+-                '<span id="red-ui-clipboard-dialog-import-opt" class="button-group">'+
+-                    '<a id="red-ui-clipboard-dialog-import-opt-current" class="red-ui-button toggle selected" href="#" data-i18n="clipboard.export.current"></a>'+
+-                    '<a id="red-ui-clipboard-dialog-import-opt-new" class="red-ui-button toggle" href="#" data-i18n="clipboard.import.newFlow"></a>'+
+-                '</span>'+
+-            '</div>';
++            '</div>' ;
++            // +
++            // '<div class="form-row">'+
++            //     '<label style="width:auto;margin-right: 10px;" data-i18n="clipboard.import.import"></label>'+
++            //     '<span id="red-ui-clipboard-dialog-import-opt" class="button-group">'+
++            //         '<a id="red-ui-clipboard-dialog-import-opt-current" class="red-ui-button toggle selected" href="#" data-i18n="clipboard.export.current"></a>'+
++            //         // '<a id="red-ui-clipboard-dialog-import-opt-new" class="red-ui-button toggle" href="#" data-i18n="clipboard.import.newFlow"></a>'+
++            //     '</span>'+
++            // '</div>';
+ 
+             importConflictsDialog =
+                 '<div class="form-row">'+
+@@ -41238,7 +41384,11 @@
+                 throw e;
+             }
+         }
+-        var importOptions = {generateIds: false, addFlow: addFlow};
++        newNodes = newNodes.filter(function (e){
++            return e.type!=='tab';
++        });
++
++        var importOptions = {generateIds: true, addFlow: addFlow};
+         try {
+             RED.view.importNodes(newNodes, importOptions);
+         } catch(error) {
+@@ -41257,15 +41407,15 @@
+                 {text: RED._("clipboard.import.viewNodes"), click: function() {
+                     notification.close();
+                     showImportConflicts(importConfig,importNodes,importOptions);
+-                }},
+-                {text: RED._("clipboard.import.importCopy"), click: function() {
+-                    notification.close();
+-                    // generateIds=true to avoid conflicts
+-                    // and default to the 'old' behaviour around matching
+-                    // config nodes and subflows
+-                    importOptions.generateIds = true;
+-                    RED.view.importNodes(importNodes, importOptions);
+-                }}
++                }}//,
++                // {text: RED._("clipboard.import.importCopy"), click: function() {
++                //     notification.close();
++                //     // generateIds=true to avoid conflicts
++                //     // and default to the 'old' behaviour around matching
++                //     // config nodes and subflows
++                //     importOptions.generateIds = true;
++                //     RED.view.importNodes(importNodes, importOptions);
++                // }}
+             ]
+         })
+     }
+@@ -42878,38 +43028,51 @@
+         return val;
+     }
+ 
++    function extractType(val, flags) {
++        // extracts:  type:XYZ  &  type:"X Y Z"
++        const regEx = /(?:type):\s*(?:"([^"]+)"|([^" ]+))/;
++        let m
++        while ((m = regEx.exec(val)) !== null) {
++            // avoid infinite loops with zero-width matches
++            if (m.index === regEx.lastIndex) {
++                regEx.lastIndex++;
++            }
++            val = val.replace(m[0]," ").trim()
++            const flag = m[2] || m[1] // quoted entries in capture group 1, unquoted in capture group 2
++            flags.type = flags.type || [];
++            flags.type.push(flag);
++        }
++        return val;
++    }
++
+     function search(val) {
+-        var results = [];
+-        var typeFilter;
+-        var m = /(?:^| )type:([^ ]+)/.exec(val);
+-        if (m) {
+-            val = val.replace(/(?:^| )type:[^ ]+/,"");
+-            typeFilter = m[1];
+-        }
+-        var flags = {};
++        const results = [];
++        const flags = {};
+         val = extractFlag(val,"invalid",flags);
+         val = extractFlag(val,"unused",flags);
+         val = extractFlag(val,"config",flags);
+         val = extractFlag(val,"subflow",flags);
+         val = extractFlag(val,"hidden",flags);
+         val = extractFlag(val,"modified",flags);
+-        val = extractValue(val,"flow",flags);// flow:active or flow:<flow-id>
++        val = extractValue(val,"flow",flags);// flow:current or flow:<flow-id>
+         val = extractValue(val,"uses",flags);// uses:<node-id>
++        val = extractType(val,flags);// type:<node-type>
+         val = val.trim();
+-        var hasFlags = Object.keys(flags).length > 0;
++        const hasFlags = Object.keys(flags).length > 0;
++        const hasTypeFilter = flags.type && flags.type.length > 0
+         if (flags.flow && flags.flow.indexOf("current") >= 0) {
+             let idx = flags.flow.indexOf("current");
+-            flags.flow[idx] = RED.workspaces.active();//convert active to flow ID
++            flags.flow[idx] = RED.workspaces.active();//convert 'current' to active flow ID
+         }
+         if (flags.flow && flags.flow.length) {
+             flags.flow = [ ...new Set(flags.flow) ]; //deduplicate
+         }
+-        if (val.length > 0 || typeFilter || hasFlags) {
++        if (val.length > 0 || hasFlags) {
+             val = val.toLowerCase();
+-            var i;
+-            var j;
+-            var list = [];
+-            var nodes = {};
++            let i;
++            let j;
++            let list = [];
++            const nodes = {};
+             let keys = [];
+             if (flags.uses) {
+                 keys = flags.uses;
+@@ -42917,10 +43080,10 @@
+                 keys = Object.keys(index);
+             }
+             for (i=0;i<keys.length;i++) {
+-                var key = keys[i];
+-                var kpos = keys[i].indexOf(val);
+-                if (kpos > -1) {
+-                    var ids = Object.keys(index[key]||{});
++                const key = keys[i];
++                const kpos = val ? keys[i].indexOf(val) : -1;
++                if (kpos > -1 || (val === "" && hasFlags)) {
++                    const ids = Object.keys(index[key]||{});
+                     for (j=0;j<ids.length;j++) {
+                         var node = index[key][ids[j]];
+                         var isConfigNode = node.node._def.category === "config" && node.node.type !== 'group';
+@@ -42928,7 +43091,7 @@
+                             continue;
+                         }
+                         if (flags.hasOwnProperty("invalid")) {
+-                            var nodeIsValid = !node.node.hasOwnProperty("valid") || node.node.valid;
++                            const nodeIsValid = !node.node.hasOwnProperty("valid") || node.node.valid;
+                             if (flags.invalid === nodeIsValid) {
+                                 continue;
+                             }
+@@ -42958,7 +43121,7 @@
+                             }
+                         }
+                         if (flags.hasOwnProperty("unused")) {
+-                            var isUnused = (node.node.type === 'subflow' && node.node.instances.length === 0) ||
++                            const isUnused = (node.node.type === 'subflow' && node.node.instances.length === 0) ||
+                                            (isConfigNode && node.node.users.length === 0 && node.node._def.hasUsers !== false)
+                             if (flags.unused !== isUnused) {
+                                 continue;
+@@ -42969,12 +43132,16 @@
+                                 continue;
+                             }
+                         }
+-                        if (!typeFilter || node.node.type === typeFilter) {
+-                            nodes[node.node.id] = nodes[node.node.id] = {
++                        let typeIndex = -1
++                        if(hasTypeFilter) {
++                            typeIndex = flags.type.indexOf(node.node.type)
++                        }
++                        if (!hasTypeFilter || typeIndex > -1) {
++                            nodes[node.node.id] = nodes[node.node.id] || {
+                                 node: node.node,
+                                 label: node.label
+                             };
+-                            nodes[node.node.id].index = Math.min(nodes[node.node.id].index||Infinity,kpos);
++                            nodes[node.node.id].index = Math.min(nodes[node.node.id].index || Infinity, typeIndex > -1 ? typeIndex : kpos);
+                         }
+                     }
+                 }
+@@ -43488,7 +43655,7 @@
+         let addY = (options.y + 5 - offset.top + $("#red-ui-workspace-chart").scrollTop()) / RED.view.scale()
+ 
+         const menuItems = [
+-            { onselect: 'core:show-action-list', onpostselect: function () { } },
++          //  { onselect: 'core:show-action-list', onpostselect: function () { } },
+             {
+                 label: RED._("contextMenu.insert"),
+                 options: [
+@@ -43507,37 +43674,37 @@
+                             $('#red-ui-type-search-input').trigger('focus')
+                         }
+                     },
+-                    (hasLinks) ? { // has least 1 wire selected
+-                        label: RED._("contextMenu.junction"),
+-                        onselect: 'core:split-wires-with-junctions',
+-                        disabled: !hasLinks
+-                    } : {
+-                        label: RED._("contextMenu.junction"),
+-                        onselect: function () {
+-                            const nn = {
+-                                _def: { defaults: {} },
+-                                type: 'junction',
+-                                z: RED.workspaces.active(),
+-                                id: RED.nodes.id(),
+-                                x: addX,
+-                                y: addY,
+-                                w: 0, h: 0,
+-                                outputs: 1,
+-                                inputs: 1,
+-                                dirty: true
+-                            }
+-                            const historyEvent = {
+-                                dirty: RED.nodes.dirty(),
+-                                t: 'add',
+-                                junctions: [nn]
+-                            }
+-                            RED.nodes.addJunction(nn);
+-                            RED.history.push(historyEvent);
+-                            RED.nodes.dirty(true);
+-                            RED.view.select({nodes: [nn] });
+-                            RED.view.redraw(true)
+-                        }
+-                    },
++                    // (hasLinks) ? { // has least 1 wire selected
++                    //     label: RED._("contextMenu.junction"),
++                    //     onselect: 'core:split-wires-with-junctions',
++                    //     disabled: !hasLinks
++                    // } : {
++                    //     label: RED._("contextMenu.junction"),
++                    //     onselect: function () {
++                    //         const nn = {
++                    //             _def: { defaults: {} },
++                    //             type: 'junction',
++                    //             z: RED.workspaces.active(),
++                    //             id: RED.nodes.id(),
++                    //             x: addX,
++                    //             y: addY,
++                    //             w: 0, h: 0,
++                    //             outputs: 1,
++                    //             inputs: 1,
++                    //             dirty: true
++                    //         }
++                    //         const historyEvent = {
++                    //             dirty: RED.nodes.dirty(),
++                    //             t: 'add',
++                    //             junctions: [nn]
++                    //         }
++                    //         RED.nodes.addJunction(nn);
++                    //         RED.history.push(historyEvent);
++                    //         RED.nodes.dirty(true);
++                    //         RED.view.select({nodes: [nn] });
++                    //         RED.view.redraw(true)
++                    //     }
++                    // },
+                     {
+                         label: RED._("contextMenu.linkNodes"),
+                         onselect: 'core:split-wire-with-link-nodes',
+@@ -43552,15 +43719,15 @@
+ 
+         menuItems.push(
+             null,
+-            { onselect: 'core:undo', disabled: RED.history.list().length === 0 },
+-            { onselect: 'core:redo', disabled: RED.history.listRedo().length === 0 },
++            { onselect: 'core:undo', disabled: RED.history.list().length === 0 ,label: RED._("menu.label.undo")},
++            { onselect: 'core:redo', disabled: RED.history.listRedo().length === 0 ,label: RED._("menu.label.redo")},
+             null,
+             { onselect: 'core:cut-selection-to-internal-clipboard', label: RED._("keyboard.cutNode"), disabled: !hasSelection },
+             { onselect: 'core:copy-selection-to-internal-clipboard', label: RED._("keyboard.copyNode"), disabled: !hasSelection },
+             { onselect: 'core:paste-from-internal-clipboard', label: RED._("keyboard.pasteNode"), disabled: !RED.view.clipboard() },
+-            { onselect: 'core:delete-selection', disabled: !canDelete },
++            { onselect: 'core:delete-selection', label: RED._("menu.label.deleteSelection"),disabled: !canDelete },
+             { onselect: 'core:show-export-dialog', label: RED._("menu.label.export") },
+-            { onselect: 'core:select-all-nodes' }
++            { onselect: 'core:select-all-nodes', label: RED._("menu.label.selectAllNodes") }
+         )
+ 
+         if (hasSelection) {
+@@ -43688,7 +43855,7 @@
+         var searchDiv = $("<div>",{class:"red-ui-search-container"}).appendTo(dialog);
+         searchInput = $('<input type="text" data-i18n="[placeholder]keyboard.filterActions">').appendTo(searchDiv).searchBox({
+             change: function() {
+-                filterTerm = $(this).val().trim();
++                filterTerm = $(this).val().trim().toLowerCase();
+                 filterTerms = filterTerm.split(" ");
+                 searchResults.editableList('filter');
+                 searchResults.find("li.selected").removeClass("selected");
+@@ -44958,24 +45125,23 @@
+         var candidateOutputs = [];
+         var candidateInputNodes = {};
+ 
+-        var boundingBox = [nodeList[0].x,
+-            nodeList[0].y,
+-            nodeList[0].x,
+-            nodeList[0].y];
++        var boundingBox = [nodeList[0].x-(nodeList[0].w/2),
++            nodeList[0].y-(nodeList[0].h/2),
++            nodeList[0].x+(nodeList[0].w/2),
++            nodeList[0].y+(nodeList[0].h/2)];
+ 
+         for (i=0;i<nodeList.length;i++) {
+             n = nodeList[i];
+             nodes[n.id] = {n:n,outputs:{}};
+             boundingBox = [
+-                Math.min(boundingBox[0],n.x),
+-                Math.min(boundingBox[1],n.y),
+-                Math.max(boundingBox[2],n.x),
+-                Math.max(boundingBox[3],n.y)
++                Math.min(boundingBox[0],n.x-(n.w/2)),
++                Math.min(boundingBox[1],n.y-(n.h/2)),
++                Math.max(boundingBox[2],n.x+(n.w/2)),
++                Math.max(boundingBox[3],n.y+(n.h/2))
+             ]
+         }
+-        var offsetX = snapToGrid(boundingBox[0] - 200);
+-        var offsetY = snapToGrid(boundingBox[1] - 80);
+-
++        var offsetX = snapToGrid(boundingBox[0] - 140);
++        var offsetY = snapToGrid(boundingBox[1] - 60);
+ 
+         var center = [
+             snapToGrid((boundingBox[2]+boundingBox[0]) / 2),
+@@ -47207,7 +47373,7 @@
+                         var sshwarningRow = $('<div class="red-ui-projects-dialog-screen-create-row-auth-error-no-keys"></div>').hide().appendTo(subrow);
+                         $('<div class="form-row"><i class="fa fa-warning"></i> '+RED._("projects.clone-project.ssh-key-desc")+'</div>').appendTo(sshwarningRow);
+                         subrow = $('<div style="text-align: center">').appendTo(sshwarningRow);
+-                        $('<button class="red-ui-button red-ui-projects-dialog-button">'+RED._("projects.clone-project.ssh-key-add")+'</button>').appendTo(subrow).on("click", function(e) {
++                        $('<button type="button" class="red-ui-button red-ui-projects-dialog-button">'+RED._("projects.clone-project.ssh-key-add")+'</button>').appendTo(subrow).on("click", function(e) {
+                             e.preventDefault();
+                             dialog.dialog( "close" );
+                             RED.userSettings.show('gitconfig');
+@@ -47409,14 +47575,14 @@
+                         var row = $('<div class="form-row"></div>').appendTo(body);
+                         $('<label for="red-ui-projects-dialog-screen-create-project-file">'+RED._("projects.default-files.flow-file")+'</label>').appendTo(row);
+                         var subrow = $('<div style="position:relative;"></div>').appendTo(row);
+-                        var defaultFlowFile = (createProjectOptions.files &&createProjectOptions.files.flow) || (RED.settings.files && RED.settings.files.flow)||"flow.json";
++                        var defaultFlowFile = (createProjectOptions.files &&createProjectOptions.files.flow) || (RED.settings.files && RED.settings.files.flow) || "flows.json";
+                         projectFlowFileInput = $('<input id="red-ui-projects-dialog-screen-create-project-file" type="text">').val(defaultFlowFile)
+                             .on("change keyup paste",validateForm)
+                             .appendTo(subrow);
+                         $('<div class="red-ui-projects-dialog-screen-input-status"></div>').appendTo(subrow);
+                         $('<label class="red-ui-projects-edit-form-sublabel"><small>*.json</small></label>').appendTo(row);
+ 
+-                        var defaultCredentialsFile = (createProjectOptions.files &&createProjectOptions.files.credentials) || (RED.settings.files && RED.settings.files.credentials)||"flow_cred.json";
++                        var defaultCredentialsFile = (createProjectOptions.files &&createProjectOptions.files.credentials) || (RED.settings.files && RED.settings.files.credentials) || "flows_cred.json";
+                         row = $('<div class="form-row"></div>').appendTo(body);
+                         $('<label for="red-ui-projects-dialog-screen-create-project-credfile">'+RED._("projects.default-files.credentials-file")+'</label>').appendTo(row);
+                         subrow = $('<div style="position:relative;"></div>').appendTo(row);
+@@ -47833,11 +47999,11 @@
+ 
+                         row = $('<div class="form-row button-group"></div>').appendTo(container);
+ 
+-                        var openProject = $('<button data-type="open" class="red-ui-button red-ui-projects-dialog-button red-ui-projects-dialog-screen-create-type toggle"><i class="fa fa-archive fa-2x"></i><i style="position: absolute;" class="fa fa-folder-open"></i><br/>'+RED._("projects.create.open")+'</button>').appendTo(row);
+-                        var createAsEmpty = $('<button data-type="empty" class="red-ui-button red-ui-projects-dialog-button red-ui-projects-dialog-screen-create-type toggle"><i class="fa fa-archive fa-2x"></i><i style="position: absolute;" class="fa fa-asterisk"></i><br/>'+RED._("projects.create.create")+'</button>').appendTo(row);
+-                        // var createAsCopy = $('<button data-type="copy" class="red-ui-button red-ui-projects-dialog-button red-ui-projects-dialog-screen-create-type toggle"><i class="fa fa-archive fa-2x"></i><i class="fa fa-long-arrow-right fa-2x"></i><i class="fa fa-archive fa-2x"></i><br/>Copy existing</button>').appendTo(row);
+-                        var createAsClone = $('<button data-type="clone" class="red-ui-button red-ui-projects-dialog-button red-ui-projects-dialog-screen-create-type toggle"><i class="fa fa-archive fa-2x"></i><i style="position: absolute;" class="fa fa-git"></i><br/>'+RED._("projects.create.clone")+'</button>').appendTo(row);
+-                        // var createAsClone = $('<button data-type="clone" class="red-ui-button red-ui-projects-dialog-button red-ui-projects-dialog-screen-create-type toggle"><i class="fa fa-git fa-2x"></i><i class="fa fa-arrows-h fa-2x"></i><i class="fa fa-archive fa-2x"></i><br/>Clone Repository</button>').appendTo(row);
++                        var openProject = $('<button type="button" data-type="open" class="red-ui-button red-ui-projects-dialog-button red-ui-projects-dialog-screen-create-type toggle"><i class="fa fa-archive fa-2x"></i><i style="position: absolute;" class="fa fa-folder-open"></i><br/>'+RED._("projects.create.open")+'</button>').appendTo(row);
++                        var createAsEmpty = $('<button type="button" data-type="empty" class="red-ui-button red-ui-projects-dialog-button red-ui-projects-dialog-screen-create-type toggle"><i class="fa fa-archive fa-2x"></i><i style="position: absolute;" class="fa fa-asterisk"></i><br/>'+RED._("projects.create.create")+'</button>').appendTo(row);
++                        // var createAsCopy = $('<button type="button" data-type="copy" class="red-ui-button red-ui-projects-dialog-button red-ui-projects-dialog-screen-create-type toggle"><i class="fa fa-archive fa-2x"></i><i class="fa fa-long-arrow-right fa-2x"></i><i class="fa fa-archive fa-2x"></i><br/>Copy existing</button>').appendTo(row);
++                        var createAsClone = $('<button type="button" data-type="clone" class="red-ui-button red-ui-projects-dialog-button red-ui-projects-dialog-screen-create-type toggle"><i class="fa fa-archive fa-2x"></i><i style="position: absolute;" class="fa fa-git"></i><br/>'+RED._("projects.create.clone")+'</button>').appendTo(row);
++                        // var createAsClone = $('<button type="button" data-type="clone" class="red-ui-button red-ui-projects-dialog-button red-ui-projects-dialog-screen-create-type toggle"><i class="fa fa-git fa-2x"></i><i class="fa fa-arrows-h fa-2x"></i><i class="fa fa-archive fa-2x"></i><br/>Clone Repository</button>').appendTo(row);
+                         row.find(".red-ui-projects-dialog-screen-create-type").on("click", function(evt) {
+                             evt.preventDefault();
+                             container.find(".red-ui-projects-dialog-screen-create-type").removeClass('selected');
+@@ -47919,7 +48085,7 @@
+                         row = $('<div class="form-row red-ui-projects-dialog-screen-create-row red-ui-projects-dialog-screen-create-row-empty"></div>').appendTo(container);
+                         $('<label for="red-ui-projects-dialog-screen-create-project-file">'+RED._("projects.create.flow-file")+'</label>').appendTo(row);
+                         subrow = $('<div style="position:relative;"></div>').appendTo(row);
+-                        projectFlowFileInput = $('<input id="red-ui-projects-dialog-screen-create-project-file" type="text">').val("flow.json")
++                        projectFlowFileInput = $('<input id="red-ui-projects-dialog-screen-create-project-file" type="text">').val("flows.json")
+                             .on("change keyup paste",validateForm)
+                             .appendTo(subrow);
+                         $('<div class="red-ui-projects-dialog-screen-input-status"></div>').appendTo(subrow);
+@@ -47933,7 +48099,7 @@
+                         var credentialsLeftBox = $('<div class="red-ui-projects-dialog-credentials-box-left">').appendTo(credentialsBox);
+ 
+                         var credentialsEnabledBox = $('<div class="form-row red-ui-projects-dialog-credentials-box-enabled"></div>').appendTo(credentialsLeftBox);
+-                        $('<label class="red-ui-projects-edit-form-inline-label"><input type="radio" name="projects-encryption-type" value="enabled"> <i class="fa fa-lock"></i> <span>'+RED._("projects.encryption-config.enable")+'</span></label>').appendTo(credentialsEnabledBox);
++                        $('<label class="red-ui-projects-edit-form-inline-label"><input type="radio" name="projects-encryption-type" value="enabled" checked> <i class="fa fa-lock"></i> <span>'+RED._("projects.encryption-config.enable")+'</span></label>').appendTo(credentialsEnabledBox);
+                         var credentialsDisabledBox = $('<div class="form-row red-ui-projects-dialog-credentials-box-disabled disabled"></div>').appendTo(credentialsLeftBox);
+                         $('<label class="red-ui-projects-edit-form-inline-label"><input type="radio" name="projects-encryption-type" value="disabled"> <i class="fa fa-unlock"></i> <span>'+RED._("projects.encryption-config.disable")+'</span></label>').appendTo(credentialsDisabledBox);
+ 
+@@ -48059,7 +48225,7 @@
+                         var sshwarningRow = $('<div class="red-ui-projects-dialog-screen-create-row-auth-error-no-keys"></div>').hide().appendTo(subrow);
+                         $('<div class="form-row"><i class="fa fa-warning"></i> '+RED._("projects.create.desc2")+'</div>').appendTo(sshwarningRow);
+                         subrow = $('<div style="text-align: center">').appendTo(sshwarningRow);
+-                        $('<button class="red-ui-button red-ui-projects-dialog-button">'+RED._("projects.create.add-ssh-key")+'</button>').appendTo(subrow).on("click", function(e) {
++                        $('<button type="button" class="red-ui-button red-ui-projects-dialog-button">'+RED._("projects.create.add-ssh-key")+'</button>').appendTo(subrow).on("click", function(e) {
+                             e.preventDefault();
+                             $('#red-ui-projects-dialog-cancel').trigger("click");
+                             RED.userSettings.show('gitconfig');
+@@ -48293,14 +48459,14 @@
+     function deleteProject(row,name,done) {
+         var cover = $('<div class="red-ui-projects-dialog-project-list-entry-delete-confirm"></div>').on("click", function(evt) { evt.stopPropagation(); }).appendTo(row);
+         $('<span>').text(RED._("projects.delete.confirm")).appendTo(cover);
+-        $('<button class="red-ui-button red-ui-projects-dialog-button">'+RED._("common.label.cancel")+'</button>')
++        $('<button type="button" class="red-ui-button red-ui-projects-dialog-button">'+RED._("common.label.cancel")+'</button>')
+             .appendTo(cover)
+             .on("click", function(e) {
+                 e.stopPropagation();
+                 cover.remove();
+                 done(true);
+             });
+-        $('<button class="red-ui-button red-ui-projects-dialog-button primary">'+RED._("common.label.delete")+'</button>')
++        $('<button type="button" class="red-ui-button red-ui-projects-dialog-button primary">'+RED._("common.label.delete")+'</button>')
+             .appendTo(cover)
+             .on("click", function(e) {
+                 e.stopPropagation();
+@@ -48484,7 +48650,7 @@
+                 header.addClass("selectable");
+ 
+                 var tools = $('<div class="red-ui-projects-dialog-project-list-entry-tools"></div>').appendTo(header);
+-                $('<button class="red-ui-button red-ui-projects-dialog-button red-ui-button-small" style="float: right;"><i class="fa fa-trash"></i></button>')
++                $('<button type="button" class="red-ui-button red-ui-projects-dialog-button red-ui-button-small" style="float: right;"><i class="fa fa-trash"></i></button>')
+                     .appendTo(tools)
+                     .on("click", function(e) {
+                         e.stopPropagation();

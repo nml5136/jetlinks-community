@@ -1,0 +1,93 @@
+<script type="text/html" data-template-name="switch">
+    <div class="form-row"><label for="node-input-name">名称</label><input id="node-input-name" placeholder="条件分支"></div>
+    <div class="form-row"><label for="node-input-property">消息字段</label><input id="node-input-property" placeholder="value"></div>
+    <div class="form-row"><label for="node-input-checkall">匹配方式</label><select id="node-input-checkall">
+        <option value="false">首个满足的条件</option><option value="true">所有满足的条件</option></select></div>
+    <div class="form-row"><div id="station-rules"></div></div>
+    <button id="station-add-rule" class="red-ui-button" type="button">添加分支</button>
+    <input type="hidden" id="node-input-outputs">
+</script>
+<script type="text/javascript">
+    RED.nodes.registerType('switch', {
+        paletteLabel: '条件分支',
+        category: 'function', color: '#f6dc93', inputs: 1, outputs: 2, icon: 'switch.svg',
+        defaults: {
+            name: { value: '' }, property: { value: 'value', required: true },
+            propertyType: { value: 'msg' }, checkall: { value: 'false' }, outputs: { value: 2 },
+            rules: { value: [{t: 'gte', v: '80', vt: 'num'}, {t: 'else'}] }
+        },
+        label: function () { return this.name || '条件分支' },
+        outputLabels: function (index) {
+            const rule = this.rules[index]
+            if (!rule) return ''
+            return rule.t === 'else' ? '其他' : [this.property, rule.t, rule.v].join(' ')
+        },
+        oneditprepare: function () {
+            const container = $('#station-rules')
+            const original = this.rules.length
+            const update = () => {
+                const rows = container.children()
+                rows.each(function (idx) { $(this).find('span').text(idx + 1) })
+                $('#station-add-rule').prop('disabled', rows.length >= 8)
+                rows.find('button').prop('disabled', rows.length === 1)
+                // Preserve existing connections when removing a middle branch.
+                const mapping = {}
+                for (let i = 0; i < original; i++) mapping[i] = -1
+                rows.each(function (idx) { mapping[this.dataset.port] = idx })
+                $('#node-input-outputs').val(JSON.stringify(mapping))
+            }
+            function append(rule, port) {
+                const row = $('<div class="station-branches">').attr('data-port', port).appendTo(container)
+                $('<span>').appendTo(row)
+                const op = $('<select class="op">').appendTo(row)
+                const type = $('<select class="kind">').appendTo(row)
+                const args = $('<div>').appendTo(row)
+                const value = $('<input class="value" maxlength="128">').val(rule.v ?? '').appendTo(args)
+                const upper = $('<input class="upper" placeholder="上限">').val(rule.v2 ?? '').appendTo(args)
+                const insensitive = $('<select class="flags"><option value="false">区分大小写</option><option value="true">忽略大小写</option></select>')
+                    .val(String(rule.case || false)).appendTo(args)
+                for (const [key, label] of Object.entries({eq:'=',neq:'≠',lt:'<',lte:'≤',gt:'>',gte:'≥',btwn:'区间内',
+                    cont:'包含',regex:'正则匹配',hask:'包含键',true:'为真',false:'为假',null:'为空值',nnull:'非空值',
+                    empty:'为空',nempty:'不为空',else:'其他'})) {
+                    $('<option>').val(key).text(label).appendTo(op)
+                }
+                for (const [key, label] of Object.entries({num:'数值',str:'文本',bool:'布尔值',msg:'消息字段'})) {
+                    $('<option>').val(key).text(label).appendTo(type)
+                }
+                type.val(rule.vt || 'num')
+                op.val(rule.t).on('change', () => {
+                    const t = op.val()
+                    const unary = ['true','false','null','nnull','empty','nempty','else'].includes(t)
+                    const text = ['cont','regex','hask'].includes(t)
+                    if (text || t === 'btwn') type.val(text ? 'str' : 'num')
+                    type.prop('disabled', unary || text || t === 'btwn')
+                    value.prop('disabled', unary).attr('placeholder', t === 'btwn' ? '下限' : '')
+                    upper.toggle(t === 'btwn')
+                    insensitive.toggle(t === 'regex')
+                }).trigger('change')
+                $('<button type="button" class="red-ui-button" title="删除分支">×</button>').on('click', () => {
+                    row.remove()
+                    update()
+                }).appendTo(row)
+                if (typeof port === 'string' && container.children().first()[0] !== row[0]) {
+                    const last = row.prev()
+                    if (last.find('.op').val() === 'else') row.insertBefore(last)
+                }
+                update()
+            }
+            this.rules.forEach(append)
+            $('#station-add-rule').on('click', () => append({ t: 'eq', vt: 'num' }, RED.nodes.id()))
+        },
+        oneditsave: function () {
+            this.rules = $('#station-rules').children().map(function () {
+                const t = $(this).find('.op').val()
+                if (['true','false','null','nnull','empty','nempty','else'].includes(t)) return {t}
+                const rule = {t, vt: $(this).find('.kind').val(), v: $(this).find('.value').val()}
+                if (t === 'btwn') Object.assign(rule, {v2: $(this).find('.upper').val(), v2t: 'num'})
+                if (t === 'regex') rule.case = $(this).find('.flags').val() === 'true'
+                return rule
+            }).get()
+        }
+    })
+</script>
+<script type="text/html" data-help-name="switch"><p>按输出口顺序比较值、消息字段或区间。可读取 payload.temp 等路径，也可判断空值、对象键、文本包含和正则表达式。其他分支应放在末尾。</p></script>

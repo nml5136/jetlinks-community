@@ -1,0 +1,10 @@
+{
+  "flows": [
+    { "id": "check.only", "type": "tab", "label": "不兼容节点预检", "disabled": true },
+    { "id": "s.1", "type": "status", "z": "check.only", "wires": [["f.1"]] },
+    { "id": "f.1", "type": "function", "z": "check.only", "wires": [["d.1"]] },
+    { "id": "d.1", "type": "delay", "z": "check.only", "timeout": "2", "timeoutUnits": "seconds", "wires": [["m.1"]] },
+    { "id": "m.1", "type": "mqtt out", "z": "check.only", "wires": [] },
+    { "id": "e.1", "type": "catch", "z": "check.only", "wires": [[]] }
+  ]
+}

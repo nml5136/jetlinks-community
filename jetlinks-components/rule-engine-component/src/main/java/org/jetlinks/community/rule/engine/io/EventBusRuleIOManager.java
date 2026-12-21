@@ -16,6 +16,10 @@
 package org.jetlinks.community.rule.engine.io;
 
 import org.apache.commons.collections4.CollectionUtils;
+import org.jetlinks.community.rule.engine.visual.VisualDelayInput;
+import org.jetlinks.community.rule.engine.visual.VisualNode;
+import org.jetlinks.community.rule.engine.visual.VisualRunRegistry;
+import org.jetlinks.community.rule.engine.visual.VisualOutput;
 import org.jetlinks.core.cluster.ClusterManager;
 import org.jetlinks.core.event.EventBus;
 import org.jetlinks.core.event.Subscription;
@@ -47,6 +51,7 @@ public class EventBusRuleIOManager implements RuleIOManager {
     private final ConditionEvaluator conditionEvaluator;
 
     private final GlobalScope globalScope;
+    private final VisualRunRegistry visualRuns;
 
     static {
         RecyclerUtils.share("_r_e_in");
@@ -56,6 +61,12 @@ public class EventBusRuleIOManager implements RuleIOManager {
     static final SharedPathString baseEventAddress = SharedPathString.of("/_r_e_in/*/*");
 
     public EventBusRuleIOManager(EventBus eventBus, ConditionEvaluator conditionEvaluator, ClusterManager clusterManager) {
+        this(eventBus, conditionEvaluator, clusterManager, null);
+    }
+
+    public EventBusRuleIOManager(EventBus eventBus, ConditionEvaluator conditionEvaluator,
+                                 ClusterManager clusterManager, VisualRunRegistry visualRuns) {
+        this.visualRuns = visualRuns;
         this.eventBus = eventBus;
         this.conditionEvaluator = conditionEvaluator;
         this.globalScope = new ClusterGlobalScope(clusterManager);
@@ -63,12 +74,13 @@ public class EventBusRuleIOManager implements RuleIOManager {
 
     @Override
     public Input createInput(ScheduleJob job) {
-        String instanceId = job.getInstanceId();
+        String instanceId = VisualRunRegistry.channel(job);
+        boolean visual = VisualRunRegistry.isVisual(job);
         String nodeId = job.getNodeId();
         return new Input() {
             @Override
             public Flux<RuleData> accept() {
-                return eventBus.subscribe(
+                Flux<RuleData> input = eventBus.subscribe(
                     Subscription
                         .builder()
                         .subscriberId("rule-engine:" + instanceId + ":" + nodeId)
@@ -76,10 +88,14 @@ public class EventBusRuleIOManager implements RuleIOManager {
                         .features(Subscription.Feature.clusterSharedLocalFirstFeatures)
                         .build(),
                     RuleData.class);
+                return visual ? input.filter(ignored -> visualRuns != null && visualRuns.active(job)) : input;
             }
 
             @Override
             public Disposable accept(Function<RuleData, Mono<Boolean>> listener) {
+                if (visual && visualRuns != null && VisualNode.DELAY.type.equals(job.getExecutor())) {
+                    return VisualDelayInput.subscribe(accept(), listener, job, visualRuns);
+                }
                 return eventBus.subscribe(
                     Subscription
                         .builder()
@@ -87,19 +103,22 @@ public class EventBusRuleIOManager implements RuleIOManager {
                         .topics(createAddress(instanceId, nodeId))
                         .features(Subscription.Feature.clusterSharedLocalFirstFeatures)
                         .build(),
-                    data -> listener.apply(data.decode(RuleData.class)).then());
+                    data -> visual && (visualRuns == null || !visualRuns.active(job))
+                        ? Mono.empty()
+                        : listener.apply(data.decode(RuleData.class)).then());
             }
         };
     }
 
     @Override
     public Output createOutput(ScheduleJob job) {
-        return new EventBusOutput(job.getInstanceId(), eventBus, job.getOutputs(), conditionEvaluator) {
+        Output output = new EventBusOutput(VisualRunRegistry.channel(job), eventBus, job.getOutputs(), conditionEvaluator) {
             @Override
             protected CharSequence createOutputAddress(String nodeId) {
                 return createAddress(instanceId, nodeId);
             }
         };
+        return VisualRunRegistry.isVisual(job) ? new VisualOutput(output, job, visualRuns) : output;
     }
 
     private CharSequence createAddress(String instanceId, String nodeId) {

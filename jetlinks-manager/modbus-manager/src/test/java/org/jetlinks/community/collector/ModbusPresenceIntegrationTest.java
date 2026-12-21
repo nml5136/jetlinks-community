@@ -74,12 +74,13 @@ class ModbusPresenceIntegrationTest {
             reply.set(Reply.DISCONNECT);
             await(runtime, "offline");
             awaitSession(manager, false);
-            verify(operator, atLeastOnce()).offline();
+            // Session membership is updated before the asynchronous device-state callback completes.
+            verify(operator, timeout(3000).atLeastOnce()).offline();
 
             reply.set(Reply.GOOD);
             await(runtime, "online");
             awaitSession(manager, true);
-            verify(operator, atLeast(2)).online(anyString(), nullable(String.class), anyLong());
+            verify(operator, timeout(3000).atLeast(2)).online(anyString(), nullable(String.class), anyLong());
             runtime.remove("test");
             awaitSession(manager, false);
             assertTrue(runtime.health("meter").isEmpty());

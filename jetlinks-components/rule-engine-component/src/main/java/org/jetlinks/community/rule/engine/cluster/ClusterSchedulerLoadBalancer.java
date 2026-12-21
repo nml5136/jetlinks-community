@@ -18,6 +18,8 @@ package org.jetlinks.community.rule.engine.cluster;
 import lombok.Generated;
 import lombok.extern.slf4j.Slf4j;
 import org.jetlinks.core.event.EventBus;
+import org.jetlinks.community.rule.engine.visual.VisualRecovery;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.jetlinks.core.trace.MonoTracer;
 import org.jetlinks.rule.engine.api.scheduler.SchedulerSelector;
 import org.jetlinks.rule.engine.cluster.RuleInstanceRepository;
@@ -42,6 +44,9 @@ public class ClusterSchedulerLoadBalancer extends DefaultSchedulerLoadBalancer i
 
     private final RuleInstanceRepository instanceRepository;
 
+    @Autowired(required = false)
+    private VisualRecovery visualRecovery;
+
     public ClusterSchedulerLoadBalancer(EventBus eventBus,
                                         SchedulerRegistry registry,
                                         TaskSnapshotRepository snapshotRepository,
@@ -63,19 +68,29 @@ public class ClusterSchedulerLoadBalancer extends DefaultSchedulerLoadBalancer i
         this
             .setupAsync()//恢复之前的调度
             .delayElement(Duration.ofMillis(2000))
-            .then(
-                instanceRepository
-                    .findAll()
-                    .flatMap(instance -> this
-                        //使用本地调度器进行负载,实现集群新增节点时的弹性调度
-                        .reBalance(registry.getLocalSchedulers(), instance, true)
-                        .onErrorResume(err -> {
-                            log.error("Re Balance Rule [{}] error", instance.getId(), err);
-                            return Mono.empty();
-                        }))
-                    .then()
-            )
+            .then(Mono.when(restoreInstances(), restoreVisualFlows()))
             .as(MonoTracer.create("/rule-engine/scheduler/startup"))
             .subscribe();
+    }
+
+    private Mono<Void> restoreInstances() {
+        return instanceRepository
+            .findAll()
+            .flatMap(instance -> this
+                // 使用本地调度器进行负载，实现集群新增节点时的弹性调度
+                .reBalance(registry.getLocalSchedulers(), instance, true)
+                .onErrorResume(err -> {
+                    log.error("Re Balance Rule [{}] error", instance.getId(), err);
+                    return Mono.empty();
+                }))
+            .then();
+    }
+
+    private Mono<Void> restoreVisualFlows() {
+        return Mono.defer(() -> visualRecovery == null ? Mono.empty() : visualRecovery.recover())
+                   .onErrorResume(error -> {
+                       log.error("可视化流程恢复失败", error);
+                       return Mono.empty();
+                   });
     }
 }

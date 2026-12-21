@@ -1,0 +1,134 @@
+<script type="text/html" data-template-name="rdb-operation">
+    <div class="form-row"><label for="node-input-name">名称</label><input id="node-input-name" placeholder="数据库"></div>
+    <div class="form-row"><label for="node-input-operation">操作</label><select id="node-input-operation">
+        <option value="insert">按键新增</option><option value="upsert">按键新增或更新</option><option value="query">按键查询</option>
+        <option value="batch">批量新增或更新</option><option value="sql">自定义 SQL</option>
+    </select></div>
+    <div class="form-row"><label for="node-input-resource">资源</label><select id="node-input-resource"></select></div>
+    <div class="form-row station-db-key"><label for="node-input-key">数据键</label><input id="node-input-key">
+        <p class="station-hint">按键读写流程数据，支持 {{timestamp}}、{{deviceId}} 等字段。</p>
+    </div>
+    <div class="form-row station-db-custom">
+        <label>表结构</label><button type="button" class="red-ui-button" id="station-db-refresh">刷新列</button>
+        <div class="station-caption" id="station-db-hint" role="status"></div>
+        <div class="station-columns" id="station-db-columns"></div>
+    </div>
+    <div class="form-row station-db-sql">
+        <label for="node-input-sql">SQL 语句</label>
+        <textarea id="node-input-sql" class="station-source" rows="8" maxlength="8192" spellcheck="false"></textarea>
+        <div class="station-caption">this 代表所选表。用 :deviceId、:value 或 #{payload.temp} 绑定消息字段。一次执行一条语句，查询最多返回 100 行。UPDATE 和 DELETE 需要 WHERE 条件。模拟不会访问数据库。</div>
+    </div>
+    <div class="form-row station-db-batch"><label for="node-input-buffer">批次大小</label><input type="number" min="1" max="500" id="node-input-buffer"></div>
+    <div class="form-row station-db-batch"><label for="node-input-bufferTimeout">最长等待</label><input id="node-input-bufferTimeout" placeholder="2s"></div>
+    <div class="form-row station-db-batch"><label for="node-input-ignoreUpdateColumns">保留原值</label>
+        <input id="node-input-ignoreUpdateColumns" placeholder="选择上方列，或用逗号分隔列名">
+        <p class="station-hint">按消息字段名与列名对应写入，消息需含主键。命中主键时保留所选列原值。批次已满或等待超时即写入。</p>
+    </div>
+</script>
+<script type="text/javascript">
+    RED.nodes.registerType('rdb-operation', {
+        paletteLabel: '数据库',
+        category: 'storage', color: '#d4e7c0', inputs: 1, outputs: 1, icon: 'db.svg',
+        defaults: {
+            name: { value: '' }, resource: { value: '', required: true }, operation: { value: 'insert', required: true },
+            key: { value: '{{timestamp}}' }, sql: { value: '' }, table: { value: '' }, datasourceId: { value: '' },
+            buffer: { value: '100' }, bufferTimeout: { value: '2s' }, ignoreUpdateColumns: { value: '' }
+        },
+        label: function () { return this.name || '数据库' },
+        oneditprepare: function () {
+            const operation = $('#node-input-operation')
+            const connection = $('#node-input-resource')
+            const ignored = $('#node-input-ignoreUpdateColumns')
+            const hint = $('#station-db-hint')
+            const fields = $('#station-db-columns')
+            const previous = this.resource || (this.datasourceId ? '@db:' + this.datasourceId : '')
+            const initial = this.operation || (this.datasourceId ? 'batch' : 'insert')
+            let ref = previous
+            const state = this._database = {}
+            window.visualStation.defaults(this, { key: '{{timestamp}}', buffer: '100', bufferTimeout: '2s' })
+            ignored.val(Array.isArray(this.ignoreUpdateColumns) ? this.ignoreUpdateColumns.join(',') : this.ignoreUpdateColumns || '')
+            operation.val(initial)
+            window.visualStation.resource({ type: this.type, resource: previous }, 'resource')
+            const selected = () => ignored.val().split(',').map(v => v.trim()).filter(Boolean)
+            const mark = () => fields.children().each(function () {
+                $(this).attr('aria-pressed', selected().includes(this.dataset.column) ? 'true' : 'false')
+            })
+            async function refresh() {
+                state.request?.abort()
+                fields.empty()
+                const op = operation.val()
+                const value = connection.val() || ''
+                if (ref !== value) {
+                    ignored.val('')
+                    ref = value
+                }
+                if (op !== 'sql' && op !== 'batch') return
+                if (!/^@db:[a-f0-9]{32}$/.test(value)) {
+                    hint.text('请选择 PostgreSQL 表连接。本站流程数据仅支持按键操作。')
+                    return
+                }
+                const request = state.request = new AbortController()
+                hint.text('正在读取目标表结构…')
+                try {
+                    const schema = await window.visualStation.columns(value, request.signal)
+                    if (request.signal.aborted) return
+                    hint.text('public.' + schema.table + ' · ' + (op === 'batch' ? '点击非主键列以保留原值' : '★ 表示主键'))
+                    for (const column of schema.columns) {
+                        const item = $('<button type="button" class="red-ui-button">').attr('data-column', column.name)
+                            .text((column.primary ? '★ ' : '') + column.name).attr('title', column.type).appendTo(fields)
+                        if (op === 'sql' || column.primary) item.prop('disabled', true)
+                        else item.on('click', () => {
+                            const values = new Set(selected())
+                            if (!values.delete(column.name)) values.add(column.name)
+                            ignored.val([...values].join(','))
+                            mark()
+                        })
+                    }
+                    mark()
+                } catch (error) {
+                    if (!request.signal.aborted) hint.text(error.message)
+                }
+            }
+            function draw() {
+                const sql = operation.val() === 'sql', batch = operation.val() === 'batch'
+                $('.station-db-key').toggle(!sql && !batch)
+                $('.station-db-custom').toggle(sql || batch)
+                $('.station-db-batch').toggle(batch)
+                $('.station-db-sql').toggle(sql)
+                if (sql && !state.code) state.code = window.visualStation.code('sql', 'sql', $('#node-input-sql').val() || 'SELECT * FROM this LIMIT 20')
+                if (sql) state.code.resize()
+                refresh()
+            }
+            ignored.on('input', mark)
+            $('#station-db-refresh').on('click', refresh)
+            connection.on('change', refresh)
+            operation.on('change', draw)
+            draw()
+        },
+        oneditsave: function () {
+            this._database.request?.abort()
+            this._database.code?.close(true)
+            if ($('#node-input-operation').val() !== 'sql') $('#node-input-sql').val('')
+            this.datasourceId = ''
+            this.table = ''
+            delete this._database
+        },
+        oneditcancel: function () {
+            this._database?.request?.abort()
+            this._database?.code?.close(false)
+            delete this._database
+        },
+        oneditresize: function () { this._database?.code?.resize() }
+    })
+</script>
+<script type="text/html" data-help-name="rdb-operation">
+    <p>本站流程数据支持按键新增、更新和查询。外部 PostgreSQL 表还可批量写入，或执行一条参数化 SQL。凭据保留在站端连接中。</p>
+    <pre>SELECT temp AS value FROM this
+WHERE sensor = :deviceId ORDER BY ts DESC LIMIT 1</pre>
+    <pre>INSERT INTO this (sensor, temp, ts)
+VALUES (:deviceId, :value, :timestamp)</pre>
+    <pre>INSERT INTO this (sensor, temp) VALUES (:deviceId, :value)
+ON CONFLICT (sensor) DO UPDATE SET temp = EXCLUDED.temp
+RETURNING temp AS value</pre>
+    <p>查询或 RETURNING 按行输出，最多 100 行，空结果不向后传递。用 payload.temp 读取列，也可用 AS value 指定输出值。其余写入和批次成功后，value 为影响行数。运行前需通过资源权限检查与流程审核。</p>
+</script>

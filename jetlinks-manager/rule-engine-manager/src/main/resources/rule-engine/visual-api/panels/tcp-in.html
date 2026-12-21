@@ -1,0 +1,25 @@
+<script type="text/html" data-template-name="tcp in">
+    <div class="form-row"><label for="node-input-name">名称</label><input id="node-input-name" placeholder="监听 TCP"></div>
+    <div class="form-row"><label for="node-input-resource">网络资源</label><select id="node-input-resource"></select></div>
+    <div class="form-row"><label for="node-input-datatype">接收格式</label><select id="node-input-datatype"><option value="auto">自动识别数值和布尔值</option><option value="text">UTF-8 文本</option><option value="json">JSON</option><option value="base64">二进制转 Base64</option><option value="hex">二进制转十六进制</option></select></div>
+    <div class="form-row"><label for="node-input-topic">消息主题</label><input id="node-input-topic"></div>
+    <p class="station-hint">按所选 TCP 服务的分包设置接收，每帧最多 4096 字节。</p>
+</script>
+<script type="text/javascript">
+    RED.nodes.registerType('tcp in', {
+        paletteLabel: '监听 TCP',
+        category: 'network', color: '#c2dce5', inputs: 0, outputs: 1, icon: 'white-globe.svg',
+        defaults: {
+            name: { value: '' }, resource: { value: '', required: true },
+            datatype: { value: 'auto' },
+            topic: { value: '' }
+        },
+        label: function () { return this.name || '监听 TCP' },
+        oneditprepare: function () {
+            window.visualStation.defaults(this, { datatype: 'auto' })
+            window.visualStation.transport(this)
+            window.visualStation.resource(this, 'resource')
+        }
+    })
+</script>
+<script type="text/html" data-help-name="tcp in"><p>按所选 TCP 服务的分包设置接收，每帧最多 4096 字节。</p></script>

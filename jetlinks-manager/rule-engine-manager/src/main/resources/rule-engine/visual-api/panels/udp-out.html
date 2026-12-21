@@ -1,0 +1,27 @@
+<script type="text/html" data-template-name="udp out">
+    <div class="form-row"><label for="node-input-name">名称</label><input id="node-input-name" placeholder="发送 UDP"></div>
+    <div class="form-row"><label for="node-input-resource">网络资源</label><select id="node-input-resource"></select></div>
+    <div class="form-row"><label for="node-input-send">发送内容</label><select id="node-input-send"><option value="value">当前值 value</option><option value="payload">消息体 payload</option><option value="message">全部可用字段</option><option value="template">自定义模板</option></select></div>
+    <div class="form-row"><label for="node-input-body">内容模板</label><textarea id="node-input-body" rows="3" style="width:70%;font-family:monospace" placeholder="{{value}}"></textarea></div>
+    <div class="form-row"><label for="node-input-encoding">发送编码</label><select id="node-input-encoding"><option value="text">UTF-8 文本</option><option value="base64">将 Base64 解码为字节</option><option value="hex">将十六进制解码为字节</option></select></div>
+    <p class="station-hint">将内容发往所选目标，单个数据报最多 4096 字节。UDP 不保证送达。</p>
+</script>
+<script type="text/javascript">
+    RED.nodes.registerType('udp out', {
+        paletteLabel: '发送 UDP',
+        category: 'network', color: '#c2dce5', inputs: 1, outputs: 0, icon: 'white-globe.svg',
+        defaults: {
+            name: { value: '' }, resource: { value: '', required: true },
+            send: { value: 'value' },
+            body: { value: '' },
+            encoding: { value: 'text' }
+        },
+        label: function () { return this.name || '发送 UDP' },
+        oneditprepare: function () {
+            window.visualStation.defaults(this, { send: 'value', encoding: 'text' })
+            window.visualStation.transport(this)
+            window.visualStation.resource(this, 'resource')
+        }
+    })
+</script>
+<script type="text/html" data-help-name="udp out"><p>将内容发往所选目标，单个数据报最多 4096 字节。UDP 不保证送达。</p></script>

@@ -89,7 +89,7 @@ class TcpServerDeviceGateway extends AbstractDeviceGateway implements DeviceGate
         this.registry = deviceRegistry;
         this.tcpServer = tcpServer;
         this.sessionManager = sessionManager;
-        this.helper = new DeviceGatewayHelper(registry, sessionManager, clientMessageHandler);
+        this.helper = new DeviceGatewayHelper(registry, sessionManager, observeDecoded(clientMessageHandler));
     }
 
     @Override

@@ -19,11 +19,14 @@ import lombok.extern.slf4j.Slf4j;
 import org.hswebframework.ezorm.core.param.QueryParam;
 import org.hswebframework.web.api.crud.entity.PagerResult;
 import org.hswebframework.web.crud.service.GenericReactiveCrudService;
+import org.hswebframework.web.exception.BusinessException;
 import org.jetlinks.community.rule.engine.entity.RuleEngineExecuteEventInfo;
 import org.jetlinks.community.rule.engine.entity.RuleEngineExecuteLogInfo;
 import org.jetlinks.community.rule.engine.entity.RuleInstanceEntity;
 import org.jetlinks.community.rule.engine.enums.RuleInstanceState;
 import org.jetlinks.community.rule.engine.log.RuleEngineLogService;
+import org.jetlinks.community.rule.engine.visual.NodeRedRuleModelParserStrategy;
+import org.jetlinks.community.rule.engine.visual.VisualRunRegistry;
 import org.jetlinks.rule.engine.api.RuleEngine;
 import org.jetlinks.rule.engine.api.model.RuleEngineModelParser;
 import org.jetlinks.rule.engine.api.model.RuleModel;
@@ -57,6 +60,24 @@ public class RuleInstanceService extends GenericReactiveCrudService<RuleInstance
 
     @Transactional
     public Mono<Void> stop(String id) {
+        if (VisualRunRegistry.isManagedId(id)) {
+            return findById(id).filter(RuleInstanceService::isManaged)
+                               .flatMap(row -> Mono.<Void>error(managedOperation()))
+                               .then(Mono.defer(() -> stopOrdinary(id)));
+        }
+        return stopOrdinary(id);
+    }
+
+    private static boolean isManaged(RuleInstanceEntity instance) {
+        return VisualRunRegistry.isManagedId(instance.getId())
+            && NodeRedRuleModelParserStrategy.FORMAT.equals(instance.getModelType());
+    }
+
+    private static BusinessException managedOperation() {
+        return new BusinessException("请使用规则编排的版本控制接口", 409);
+    }
+
+    private Mono<Void> stopOrdinary(String id) {
         return this.ruleEngine
             .shutdown(id)
             .then(createUpdate()
@@ -74,6 +95,9 @@ public class RuleInstanceService extends GenericReactiveCrudService<RuleInstance
 
     private Mono<Void> doStart(RuleInstanceEntity entity) {
         return Mono.defer(() -> {
+            if (isManaged(entity)) {
+                return Mono.error(managedOperation());
+            }
             RuleModel model = entity.toRule(modelParser);
             return ruleEngine
                 .startRule(entity.getId(), model)

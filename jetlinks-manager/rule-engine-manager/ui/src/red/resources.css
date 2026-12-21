@@ -1,0 +1,26 @@
+.jl-picker { padding: 2px 0 10px; font-size: 14px; }
+.jl-picker .jl-choice, .jl-picker .jl-mode {
+    display: grid; grid-template-columns: 106px minmax(0, 1fr); gap: 5px 8px;
+    align-items: center; margin: 0 0 14px; width: 100%; color: inherit;
+}
+.jl-picker .jl-search { display: flex; grid-column: 2; gap: 4px; align-items: center; }
+.jl-picker .jl-search input, .jl-picker select {
+    box-sizing: border-box; width: 100% !important; min-width: 0; height: 32px; margin: 0;
+    border: 1px solid #c6cbd2; background: #fff; border-radius: 4px; padding: 3px 7px; color: #253445;
+}
+.jl-picker .jl-search input { font-size: 12px; height: 26px; }
+.jl-picker .jl-search button {
+    border: 1px solid #cad0d9; background: #fff; border-radius: 4px; line-height: 22px;
+    height: 26px; width: 29px; flex-shrink: 0; font-size: 16px; cursor: pointer;
+}
+.jl-picker .jl-search button:disabled { cursor: default; opacity: .4; }
+.jl-picker .jl-search button:hover:enabled { color: #1163c0; background: #f2f6fc; }
+.jl-feedback { color: #925311; line-height: 1.6; overflow-wrap: anywhere; }
+.jl-feedback:not(:empty) { background: #fff7e8; border: 1px solid #f0d4a5; padding: 8px 12px; border-radius: 4px; }
+.jl-connections { margin: -6px 0 16px; }
+.jl-connections > button { margin: 0 8px 4px 0; }
+.jl-form { margin: 8px 0; padding: 12px; background: #f5f7f9; border: 1px solid #dce1e8; border-radius: 5px; }
+@media (max-width: 520px) {
+    .jl-picker .jl-choice, .jl-picker .jl-mode { grid-template-columns: 1fr; }
+    .jl-picker .jl-search { grid-column: 1; }
+}

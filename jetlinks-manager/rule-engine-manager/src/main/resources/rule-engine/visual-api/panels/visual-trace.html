@@ -1,0 +1,13 @@
+<script type="text/html" data-template-name="visual-trace">
+    <div class="form-row"><label for="node-input-name">名称</label><input id="node-input-name" placeholder="结果跟踪"></div>
+    <p class="station-hint">在规则编排列表的运行诊断中查看近期结果。仅保留数值、计数、时间和质量等摘要。</p>
+</script>
+<script type="text/javascript">
+    RED.nodes.registerType('visual-trace', {
+        paletteLabel: '结果跟踪',
+        category: 'common', color: '#b9e5dc', inputs: 1, outputs: 0, icon: 'debug.svg',
+        defaults: { name: { value: '' } },
+        label: function () { return this.name || '结果跟踪' }
+    })
+</script>
+<script type="text/html" data-help-name="visual-trace"><p>记录当前版本的结果摘要，不下发设备命令。内存记录在重启后清空。</p></script>

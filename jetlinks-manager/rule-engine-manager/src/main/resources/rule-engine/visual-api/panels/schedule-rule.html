@@ -1,0 +1,28 @@
+<script type="text/html" data-template-name="schedule-rule">
+    <div class="form-row"><label for="node-config-input-name">名称</label><input id="node-config-input-name" placeholder="单站调度"></div>
+    <div class="form-row"><label for="node-config-input-scheduleType">调度</label><select id="node-config-input-scheduleType">
+        <option value="all">全部可用节点</option><option value="min_load">最小负载</option><option value="fixed">固定本机</option>
+    </select></div>
+    <div class="form-row"><label for="node-config-input-configuration">调度节点</label>
+        <select id="node-config-input-configuration"><option value="local">本站</option><option value="">自动</option></select>
+    </div>
+    <p class="station-hint">Community 只有本站一个调度进程，三种策略均由本站运行。</p>
+</script>
+<script type="text/javascript">
+    RED.nodes.registerType('schedule-rule', {
+        category: 'config',
+        defaults: { name: { value: '' }, scheduleType: { value: 'all' }, configuration: { value: '' } },
+        label: function () { return this.name || '单站调度' },
+        oneditprepare: function () {
+            const policy = $('#node-config-input-scheduleType')
+            const target = $('#node-config-input-configuration')
+            const update = () => {
+                const fixed = policy.val() === 'fixed'
+                target.val(fixed ? 'local' : '').prop('disabled', true).closest('.form-row').toggle(fixed)
+            }
+            policy.on('change', update)
+            update()
+        }
+    })
+</script>
+<script type="text/html" data-help-name="schedule-rule"><p>使用本站默认调度策略。</p></script>

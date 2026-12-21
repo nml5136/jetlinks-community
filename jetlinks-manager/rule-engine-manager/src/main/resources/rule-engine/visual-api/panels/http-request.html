@@ -1,0 +1,48 @@
+<script type="text/html" data-template-name="http request">
+    <div class="form-row"><label for="node-input-name">名称</label><input id="node-input-name" placeholder="HTTP 请求"></div>
+    <div class="form-row"><label for="node-input-resource">资源</label><select id="node-input-resource"></select></div>
+    <div class="form-row"><label for="node-input-method">请求方法</label><select id="node-input-method"><option value="GET">GET</option><option value="POST">POST</option><option value="PUT">PUT</option><option value="PATCH">PATCH</option><option value="DELETE">DELETE</option><option value="HEAD">HEAD</option><option value="OPTIONS">OPTIONS</option></select></div>
+    <div class="form-row"><label for="node-input-path">相对路径</label><input id="node-input-path"></div>
+    <div class="form-row"><label for="node-input-authType">身份认证</label><select id="node-input-authType"><option value="auto">按连接配置</option><option value="none">不认证</option><option value="basic">Basic</option><option value="bearer">Bearer</option><option value="oauth2">OAuth2 客户端凭证</option></select></div>
+    <div class="form-row"><label for="node-input-tokenPath">令牌路径</label><input id="node-input-tokenPath"></div>
+    <div class="form-row"><label for="node-input-scope">权限范围</label><input id="node-input-scope"></div>
+    <div class="form-row"><label for="node-input-params">查询参数</label><textarea id="node-input-params" rows="3" style="width:70%;font-family:monospace" placeholder="{&quot;id&quot;:&quot;{{deviceId}}&quot;}"></textarea></div>
+    <div class="form-row"><label for="node-input-paytoqs">携带标量参数</label><input type="checkbox" style="width:auto" id="node-input-paytoqs"></div>
+    <div class="form-row"><label for="node-input-headers">HTTP 头</label><textarea id="node-input-headers" rows="3" style="width:70%;font-family:monospace" placeholder="{&quot;X-Source&quot;:&quot;{{deviceId}}&quot;}"></textarea></div>
+    <div class="form-row"><label for="node-input-bodyType">请求格式</label><select id="node-input-bodyType"><option value="jsonBody">JSON</option><option value="formBody">表单（全部标量字段）</option><option value="text">纯文本</option></select></div>
+    <div class="form-row"><label for="node-input-send">发送内容</label><select id="node-input-send"><option value="value">当前值 value</option><option value="payload">消息体 payload</option><option value="message">全部可用字段</option><option value="template">自定义模板</option></select></div>
+    <div class="form-row"><label for="node-input-body">内容模板</label><textarea id="node-input-body" rows="3" style="width:70%;font-family:monospace" placeholder="{{value}}"></textarea></div>
+    <div class="form-row"><label for="node-input-ret">响应格式</label><select id="node-input-ret"><option value="txt">UTF-8 文本</option><option value="obj">JSON</option><option value="bin">二进制转 Base64</option></select></div>
+    <div class="form-row"><label for="node-input-timeout">超时</label><input id="node-input-timeout"></div>
+    <p class="station-hint">认证信息从连接读取。OAuth2 使用同一主机的令牌路径。JSON 模板中的变量请用双引号包围，如 {"n":"{{value}}"}。返回 statusCode、value 和 payload。</p>
+</script>
+<script type="text/javascript">
+    RED.nodes.registerType('http request', {
+        paletteLabel: 'HTTP 请求',
+        category: 'network', color: '#c2dce5', inputs: 1, outputs: 1, icon: 'white-globe.svg',
+        defaults: {
+            name: { value: '' },
+            resource: { value: '', required: true },
+            method: { value: 'GET', required: true },
+            path: { value: '/events', required: true },
+            authType: { value: 'auto' },
+            tokenPath: { value: '/oauth/token' },
+            scope: { value: '' },
+            params: { value: '' },
+            paytoqs: { value: false },
+            headers: { value: '' },
+            bodyType: { value: 'jsonBody' },
+            send: { value: 'message' },
+            body: { value: '' },
+            ret: { value: 'txt' },
+            timeout: { value: '12s' }
+        },
+        label: function () { return this.name || 'HTTP 请求' },
+        oneditprepare: function () {
+            window.visualStation.defaults(this, { authType: 'auto', tokenPath: '/oauth/token', bodyType: 'jsonBody', send: 'message', ret: 'txt', timeout: '12s' })
+            window.visualStation.transport(this)
+            window.visualStation.resource(this, 'resource')
+        }
+    })
+</script>
+<script type="text/html" data-help-name="http request"><p>认证信息从连接读取。OAuth2 使用同一主机的令牌路径。JSON 模板中的变量请用双引号包围，如 {"n":"{{value}}"}。返回 statusCode、value 和 payload。</p></script>

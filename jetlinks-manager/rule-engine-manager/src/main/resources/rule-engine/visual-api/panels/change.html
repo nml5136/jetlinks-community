@@ -1,0 +1,77 @@
+<script type="text/html" data-template-name="change">
+    <div class="form-row"><label for="node-input-name">名称</label><input id="node-input-name" placeholder="修改字段"></div>
+    <div class="form-row"><label for="node-input-operation">操作</label><select id="node-input-operation"><option value="set">设置</option><option value="copy">复制</option><option value="move">移动</option><option value="delete">删除</option><option value="change">替换文本</option></select></div>
+    <div class="form-row"><label for="node-input-field">来源字段</label><input id="node-input-field"></div>
+    <div class="form-row"><label for="node-input-target">目标字段</label><input id="node-input-target"></div>
+    <div class="form-row"><label for="node-input-from">查找文本</label><input id="node-input-from"></div>
+    <div class="form-row"><label for="node-input-valueType">值类型</label><select id="node-input-valueType"><option value="auto">自动判断</option><option value="str">文本</option><option value="num">数字</option><option value="bool">布尔</option><option value="json">JSON</option><option value="date">时间戳</option><option value="msg">消息字段</option></select></div>
+    <div class="form-row"><label for="node-input-value">设置值</label><input id="node-input-value"></div>
+    <div id="station-changes"></div>
+    <button type="button" class="red-ui-button" id="station-add-change">添加操作</button>
+    <p class="station-hint">按顺序执行，最多 8 步。可修改 value、payload 和 field_ 自定义字段，支持 payload.temp 等嵌套路径。</p>
+</script>
+<script type="text/javascript">
+    RED.nodes.registerType('change', {
+        paletteLabel: '修改字段',
+        category: 'function', color: '#f8dfaa', inputs: 1, outputs: 1, icon: 'swap.svg',
+        defaults: {
+            name: { value: '' },
+            operation: { value: 'set' },
+            field: { value: 'value' },
+            target: { value: 'field_result' },
+            from: { value: '' },
+            valueType: { value: 'auto' },
+            value: { value: '{{value}}' },
+            rules: { value: [] }
+        },
+        label: function () { return this.name || '修改字段' },
+        oneditprepare: function () {
+            const list = $('#station-changes')
+            const fields = ['operation', 'field', 'target', 'from', 'valueType', 'value']
+            const main = $('<div class="station-change">').insertBefore($('#node-input-operation').closest('.form-row'))
+            for (const name of fields) {
+                $('#node-input-' + name).attr('data-change', name).closest('.form-row').appendTo(main)
+            }
+            const control = (row, name) => row.find('[data-change="' + name + '"]')
+            function draw(row, item) {
+                if (item) {
+                    const op = item.t === 'set' && item.tot === 'msg' ? 'copy' : item.t
+                    const model = { operation:op, target:op === 'move' ? item.to : item.p,
+                        field:op === 'move' ? item.p : item.to || 'value', from:item.from || '',
+                        value:item.to || '', valueType:op === 'move' ? 'auto' : item.tot || 'str' }
+                    for (const key of fields) control(row, key).val(model[key])
+                }
+                control(row, 'operation').on('change', function () {
+                    const op = this.value
+                    control(row, 'field').closest('.form-row').toggle(['copy','move'].includes(op))
+                    control(row, 'from').closest('.form-row').toggle(op === 'change')
+                    for (const key of ['value','valueType']) control(row, key).closest('.form-row').toggle(['set','change'].includes(op))
+                }).trigger('change')
+            }
+            const add = item => {
+                if (list.children().length >= 7) return
+                const row = main.clone().appendTo(list)
+                row.find('[id]').removeAttr('id')
+                row.find('label').removeAttr('for')
+                $('<button type="button" class="red-ui-button">移除此步</button>').on('click', () => row.remove()).appendTo(row)
+                draw(row, item)
+            }
+            window.visualStation.defaults(this, {operation:'set',field:'value',target:'value',valueType:'auto'})
+            draw(main, this.rules?.[0])
+            for (const rule of (this.rules || []).slice(1)) add(rule)
+            $('#station-add-change').on('click', () => add({t:'set',p:'field_result',tot:'auto',to:'{{value}}'}))
+        },
+        oneditsave: function () {
+            this.rules = $('.station-change').map(function () {
+                const get = key => $(this).find('[data-change="' + key + '"]').val()
+                const t = get('operation')
+                const p = get('target')
+                if (t === 'copy') return {t:'set', pt:'msg', p, to:get('field'), tot:'msg'}
+                if (t === 'move') return {t, pt:'msg', p:get('field'), to:p, tot:'msg'}
+                if (t === 'delete') return {t, pt:'msg', p}
+                return {t, pt:'msg', p, to:get('value'), tot:get('valueType'), from:get('from')}
+            }).get()
+        }
+    })
+</script>
+<script type="text/html" data-help-name="change"><p>按顺序执行，最多 8 步。可修改 value、payload 和 field_ 自定义字段，支持 payload.temp 等嵌套路径。</p></script>

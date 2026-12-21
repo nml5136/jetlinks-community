@@ -1,0 +1,47 @@
+<script type="text/html" data-template-name="delay">
+    <div class="form-row"><label for="node-input-name">名称</label><input id="node-input-name" placeholder="延迟与限流"></div>
+    <div class="form-row"><label for="node-input-pauseType">处理方式</label><select id="node-input-pauseType">
+        <option value="delay">固定延迟</option><option value="delayv">由消息指定</option><option value="random">随机延迟</option>
+        <option value="rate">整体限流</option><option value="group">分组限流</option>
+    </select></div>
+    <div class="form-row" data-pause="delay"><label for="node-input-timeout">延迟</label><input id="node-input-timeout" type="number" min="1"></div>
+    <div class="form-row" data-pause="delay"><label for="node-input-timeoutUnits">单位</label><select class="station-units" id="node-input-timeoutUnits"></select></div>
+    <div class="form-row" data-pause="random"><label for="node-input-randomFirst">最短延迟</label><input id="node-input-randomFirst" type="number" min="0"></div>
+    <div class="form-row" data-pause="random"><label for="node-input-randomLast">上限（不含）</label><input id="node-input-randomLast" type="number" min="1"></div>
+    <div class="form-row" data-pause="random"><label for="node-input-randomUnits">单位</label><select class="station-units" id="node-input-randomUnits"></select></div>
+    <div class="form-row" data-pause="group"><label for="node-input-groupExpression">分组字段</label><input id="node-input-groupExpression" placeholder="deviceId"></div>
+    <div class="form-row" data-pause="rate group"><label for="node-input-nbRateUnits">时间窗口</label><input id="node-input-nbRateUnits" type="number" min="1"></div>
+    <div class="form-row" data-pause="rate group"><label for="node-input-rateUnits">窗口单位</label><select class="station-units" id="node-input-rateUnits"></select></div>
+    <div class="form-row" data-pause="rate group"><label for="node-input-rate">最多通过</label><input type="number" min="1" max="10000" id="node-input-rate"></div>
+    <div class="form-row" data-pause="rate group"><label for="node-input-errorOnDrop">超限处理</label><input type="checkbox" id="node-input-errorOnDrop" style="width:auto"> 丢弃时触发错误</div>
+    <p class="station-hint" data-pause="delayv">上游字段 delay 可以是毫秒数，或 80ms、5s、2m、1h 等时长。</p>
+    <p class="station-hint" data-pause="delay delayv random">最长 1 天。每个节点最多同时等待 64 条消息，超出时丢弃新消息并记录诊断。停用后不补发。</p>
+    <p class="station-hint" data-pause="rate group">每个窗口只放行前 N 条消息，最长 1 天。同一时间最多跟踪 256 组。</p>
+</script>
+<script type="text/javascript">
+    RED.nodes.registerType('delay', {
+        paletteLabel: '延迟与限流',
+        category: 'common', color: '#dfdaf7', inputs: 1, outputs: 1, icon: 'timer.svg',
+        defaults: {
+            name: { value: '' }, pauseType: { value: 'delay' }, timeout: { value: '1' }, timeoutUnits: { value: 'seconds' },
+            randomFirst: { value: '1' }, randomLast: { value: '5' }, randomUnits: { value: 'seconds' },
+            rate: { value: '1' }, nbRateUnits: { value: '1' }, rateUnits: { value: 'seconds' },
+            groupExpression: { value: 'deviceId' }, errorOnDrop: { value: false }
+        },
+        label: function () { return this.name || ({delayv:'动态延迟',random:'随机延迟',rate:'整体限流',group:'分组限流'})[this.pauseType] || '固定延迟' },
+        oneditprepare: function () {
+            $('.station-units').each((i, el) => {
+                for (const [key, title] of Object.entries({millis:'毫秒',seconds:'秒',minutes:'分钟',hours:'小时',days:'天'})) {
+                    $('<option>').val(key).text(title).appendTo(el)
+                }
+                $(el).val((this[el.id.slice(11)] || 'seconds').toLowerCase())
+            })
+            window.visualStation.defaults(this, {pauseType:'delay',timeout:'1',randomFirst:'1',randomLast:'5',rate:'1',nbRateUnits:'1',groupExpression:'deviceId'})
+            $('#node-input-pauseType').on('change', function () {
+                const mode = $(this).val()
+                $('[data-pause]').each(function () { $(this).toggle(this.dataset.pause.split(' ').includes(mode)) })
+            }).trigger('change')
+        }
+    })
+</script>
+<script type="text/html" data-help-name="delay"><p>支持固定、动态、随机延迟和整体或按消息字段分组的速率限制。限流以首条消息为窗口起点，超出的消息不会排队。可通过捕获错误节点响应超限。</p></script>

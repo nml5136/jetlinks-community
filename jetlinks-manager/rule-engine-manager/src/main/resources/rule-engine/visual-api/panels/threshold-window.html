@@ -1,0 +1,21 @@
+<script type="text/html" data-template-name="threshold-window">
+    <div class="form-row"><label for="node-input-name">名称</label><input id="node-input-name" placeholder="持续阈值"></div>
+    <div class="form-row"><label for="node-input-high">触发阈值 ≥</label><input id="node-input-high" type="number"></div>
+    <div class="form-row"><label for="node-input-low">恢复阈值 ≤</label><input id="node-input-low" type="number"></div>
+    <div class="form-row"><label for="node-input-count">连续样本数</label><input id="node-input-count" type="number" min="1" max="100"></div>
+    <div class="form-row"><label for="node-input-gap">最大间隔（秒）</label><input id="node-input-gap" type="number" min="1" max="3600"></div>
+    <p class="station-hint">输出 1 触发，输出 2 恢复。重复上报不计数，质量异常或间隔过长时重新计数。</p>
+</script>
+<script type="text/javascript">
+    RED.nodes.registerType('threshold-window', {
+        paletteLabel: '持续阈值',
+        category: 'function', color: '#ffe3b3', inputs: 1, outputs: 2, icon: 'range.svg',
+        outputLabels: ['触发', '恢复'],
+        defaults: {
+            name: { value: '' }, high: { value: '80', required: true }, low: { value: '75', required: true },
+            count: { value: '2', required: true }, gap: { value: '5', required: true }
+        },
+        label: function () { return this.name || '持续阈值' }
+    })
+</script>
+<script type="text/html" data-help-name="threshold-window"><p>按设备属性来源统计质量为 GOOD 的连续数值样本。只在首次满足触发或恢复条件时输出。服务重启后从头计数。</p></script>

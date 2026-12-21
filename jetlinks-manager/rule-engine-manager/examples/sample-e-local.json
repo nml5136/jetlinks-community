@@ -1,0 +1,17 @@
+{
+  "format": "node-red",
+  "contract": 1,
+  "flows": [
+    { "id": "scale-test", "type": "tab", "label": "手动注入与换算", "disabled": true },
+    { "id": "input", "type": "inject", "z": "scale-test", "payloadType": "number", "payload": "20",
+      "name": "注入 20 ℃", "x": 120, "y": 110, "wires": [["convert"]] },
+    { "id": "convert", "type": "function", "z": "scale-test", "func": "value * 1.8 + 32", "target": "value",
+      "name": "转为华氏度", "x": 325, "y": 110, "wires": [["result"]] },
+    { "id": "result", "type": "debug", "z": "scale-test", "field": "value",
+      "name": "预期 68 ℉", "x": 545, "y": 110, "wires": [] },
+    { "id": "done", "type": "complete", "z": "scale-test", "watch": "convert",
+      "name": "监听换算完成", "x": 325, "y": 215, "wires": [["trace"]] },
+    { "id": "trace", "type": "visual-trace", "z": "scale-test",
+      "name": "完成记录", "x": 545, "y": 215, "wires": [] }
+  ]
+}

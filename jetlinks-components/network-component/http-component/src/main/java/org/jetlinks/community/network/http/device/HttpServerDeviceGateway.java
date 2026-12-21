@@ -86,7 +86,7 @@ public class HttpServerDeviceGateway extends AbstractDeviceGateway {
         super(id);
         this.httpServer = server;
         this.registry = registry;
-        this.helper = new DeviceGatewayHelper(registry, sessionManager, messageHandler);
+        this.helper = new DeviceGatewayHelper(registry, sessionManager, observeDecoded(messageHandler));
         this.protocol = protocol;
     }
 

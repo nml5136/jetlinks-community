@@ -22,6 +22,7 @@ import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 import org.hswebframework.web.bean.FastBeanCopier;
 import org.jetlinks.community.utils.TimeUtils;
+import org.jetlinks.community.rule.engine.visual.VisualDelayInput;
 import org.jetlinks.rule.engine.api.RuleConstants;
 import org.jetlinks.rule.engine.api.RuleData;
 import org.jetlinks.rule.engine.api.RuleDataHelper;
@@ -76,6 +77,10 @@ public class DelayTaskExecutorProvider implements TaskExecutorProvider {
             if (this.disposable != null) {
                 this.disposable.dispose();
             }
+            if (VisualDelayInput.extended(context.getJob())) {
+                // The managed visual input owns the cancellable timers and per-run rate windows.
+                return context.getInput().accept(data -> context.getOutput().write(context.newRuleData(data)));
+            }
             return config
                 .create(context, data -> {
                     RuleData ruleData = context.newRuleData(data);
@@ -88,7 +93,9 @@ public class DelayTaskExecutorProvider implements TaskExecutorProvider {
         }
 
         void init() {
-            config = DelayTaskExecutorConfig.of(context.getJob().getConfiguration());
+            if (!VisualDelayInput.extended(context.getJob())) {
+                config = DelayTaskExecutorConfig.of(context.getJob().getConfiguration());
+            }
         }
 
         @Override

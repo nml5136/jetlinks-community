@@ -1,0 +1,15 @@
+{
+  "flows": [
+    { "id": "flow_demo", "type": "tab", "label": "定时与延迟验证", "disabled": true },
+    {
+      "id": "tick", "z": "flow_demo", "type": "timer",
+      "name": "每十秒", "cron": "0/10 * * * * ?",
+      "x": 140, "y": 100, "wires": [["wait"]]
+    },
+    {
+      "id": "wait", "z": "flow_demo", "type": "delay",
+      "name": "延迟两秒", "pauseType": "delay", "timeout": "2", "timeoutUnits": "seconds",
+      "x": 380, "y": 100, "wires": [[]]
+    }
+  ]
+}

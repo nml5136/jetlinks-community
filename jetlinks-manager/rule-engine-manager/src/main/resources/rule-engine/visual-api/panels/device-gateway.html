@@ -1,0 +1,26 @@
+<script type="text/html" data-template-name="device-gateway">
+    <div class="form-row"><label for="node-input-name">名称</label><input id="node-input-name" placeholder="设备网关"></div>
+    <div class="form-row"><label for="node-input-resource">资源</label><select id="node-input-resource"></select></div>
+    <div class="form-row"><label for="node-input-messageType">消息类型</label><select id="node-input-messageType"><option value="">全部消息</option><option value="REPORT_PROPERTY">上报属性</option><option value="EVENT">事件上报</option><option value="ONLINE">设备上线</option><option value="OFFLINE">设备离线</option><option value="READ_PROPERTY_REPLY">读取属性回复</option><option value="WRITE_PROPERTY_REPLY">写入属性回复</option><option value="INVOKE_FUNCTION_REPLY">功能调用回复</option></select></div>
+    <div class="form-row"><label for="node-input-timeout">启动超时</label><input id="node-input-timeout"></div>
+    <p class="station-hint">接收所选网关上的本地设备消息。属性上报的数值与布尔值同时输出到 field_属性标识。</p>
+</script>
+<script type="text/javascript">
+    RED.nodes.registerType('device-gateway', {
+        paletteLabel: '设备网关',
+        category: 'devices', color: '#b7dcf5', inputs: 0, outputs: 1, icon: 'gateway.svg',
+        defaults: {
+            name: { value: '' },
+            resource: { value: '', required: true },
+            messageType: { value: '' },
+            timeout: { value: '5s' }
+        },
+        label: function () { return this.name || '设备网关' },
+        oneditprepare: function () {
+            window.visualStation.defaults(this, { timeout: '5s' })
+            window.visualStation.transport(this)
+            window.visualStation.resource(this, 'resource')
+        }
+    })
+</script>
+<script type="text/html" data-help-name="device-gateway"><p>接收所选网关上的本地设备消息。属性上报的数值与布尔值同时输出到 field_属性标识。</p></script>

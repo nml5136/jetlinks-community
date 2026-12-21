@@ -1,0 +1,28 @@
+<script type="text/html" data-template-name="kafka-consumer">
+    <div class="form-row"><label for="node-input-name">名称</label><input id="node-input-name" placeholder="订阅 Kafka"></div>
+    <div class="form-row"><label for="node-input-resource">资源</label><select id="node-input-resource"></select></div>
+    <div class="form-row"><label for="node-input-topic">消息主题</label><input id="node-input-topic"></div>
+    <div class="form-row"><label for="node-input-group">消费组</label><input id="node-input-group"></div>
+    <div class="form-row"><label for="node-input-datatype">接收格式</label><select id="node-input-datatype"><option value="auto">自动识别数值和布尔值</option><option value="text">UTF-8 文本</option><option value="json">JSON</option><option value="base64">二进制转 Base64</option><option value="hex">二进制转十六进制</option></select></div>
+    <p class="station-hint">使用独立的消费组。partition、offset 和消息键分别输出到 field_partition、field_offset、field_key。</p>
+</script>
+<script type="text/javascript">
+    RED.nodes.registerType('kafka-consumer', {
+        paletteLabel: '订阅 Kafka',
+        category: 'queues', color: '#ddc9ea', inputs: 0, outputs: 1, icon: 'kafka.svg',
+        defaults: {
+            name: { value: '' },
+            resource: { value: '', required: true },
+            topic: { value: '', required: true },
+            group: { value: 'visual', required: true },
+            datatype: { value: 'auto' }
+        },
+        label: function () { return this.name || '订阅 Kafka' },
+        oneditprepare: function () {
+            window.visualStation.defaults(this, { datatype: 'auto' })
+            window.visualStation.transport(this)
+            window.visualStation.resource(this, 'resource')
+        }
+    })
+</script>
+<script type="text/html" data-help-name="kafka-consumer"><p>使用独立的消费组。partition、offset 和消息键分别输出到 field_partition、field_offset、field_key。</p></script>

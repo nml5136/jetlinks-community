@@ -1,0 +1,37 @@
+<script type="text/html" data-template-name="tcp request">
+    <div class="form-row"><label for="node-input-name">名称</label><input id="node-input-name" placeholder="TCP 请求"></div>
+    <div class="form-row"><label for="node-input-resource">网络资源</label><select id="node-input-resource"></select></div>
+    <div class="form-row"><label for="node-input-send">发送内容</label><select id="node-input-send"><option value="value">当前值 value</option><option value="payload">消息体 payload</option><option value="message">全部可用字段</option><option value="template">自定义模板</option></select></div>
+    <div class="form-row"><label for="node-input-body">内容模板</label><textarea id="node-input-body" rows="3" style="width:70%;font-family:monospace" placeholder="{{value}}"></textarea></div>
+    <div class="form-row"><label for="node-input-encoding">发送编码</label><select id="node-input-encoding"><option value="text">UTF-8 文本</option><option value="base64">将 Base64 解码为字节</option><option value="hex">将十六进制解码为字节</option></select></div>
+    <div class="form-row"><label for="node-input-newline">行尾字符</label><select id="node-input-newline"><option value="lf">换行 LF</option><option value="crlf">回车和换行 CRLF</option><option value="none">不追加</option></select></div>
+    <div class="form-row"><label for="node-input-datatype">接收格式</label><select id="node-input-datatype"><option value="auto">自动识别数值和布尔值</option><option value="text">UTF-8 文本</option><option value="json">JSON</option><option value="base64">二进制转 Base64</option><option value="hex">二进制转十六进制</option></select></div>
+    <div class="form-row"><label for="node-input-out">应答分包</label><select id="node-input-out"><option value="line">首行</option><option value="count">固定字节数</option><option value="chunk">首个数据块</option></select></div>
+    <div class="form-row"><label for="node-input-splitc">应答字节数</label><input id="node-input-splitc"></div>
+    <div class="form-row"><label for="node-input-timeout">超时</label><input id="node-input-timeout"></div>
+    <p class="station-hint">每条请求使用独立连接。固定长度模式接收 1 至 4096 字节，数据块模式不保证完整报文。</p>
+</script>
+<script type="text/javascript">
+    RED.nodes.registerType('tcp request', {
+        paletteLabel: 'TCP 请求',
+        category: 'network', color: '#c2dce5', inputs: 1, outputs: 1, icon: 'white-globe.svg',
+        defaults: {
+            name: { value: '' }, resource: { value: '', required: true },
+            send: { value: 'value' },
+            body: { value: '' },
+            encoding: { value: 'text' },
+            newline: { value: 'lf' },
+            datatype: { value: 'auto' },
+            out: { value: 'line' },
+            splitc: { value: '1' },
+            timeout: { value: '6s' }
+        },
+        label: function () { return this.name || 'TCP 请求' },
+        oneditprepare: function () {
+            window.visualStation.defaults(this, { send: 'value', encoding: 'text', newline: 'lf', datatype: 'auto', out: 'line', splitc: '1', timeout: '6s' })
+            window.visualStation.transport(this)
+            window.visualStation.resource(this, 'resource')
+        }
+    })
+</script>
+<script type="text/html" data-help-name="tcp request"><p>每条请求使用独立连接。固定长度模式接收 1 至 4096 字节，数据块模式不保证完整报文。</p></script>

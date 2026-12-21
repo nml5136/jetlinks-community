@@ -1,0 +1,12 @@
+{
+  "format": "node-red",
+  "contract": 1,
+  "flows": [
+    { "id": "sql-demo", "type": "tab", "label": "测试表参数化写入", "disabled": true },
+    { "id": "source", "type": "inject", "z": "sql-demo", "name": "注入测试读数", "payloadType": "json", "payload": "{\"sensor\":\"visual-demo-01\",\"temp\":21}", "x": 125, "y": 110, "wires": [["write"]] },
+    { "id": "write", "type": "rdb-operation", "z": "sql-demo", "name": "写入测试表并返回温度", "resource": "resource-1", "operation": "sql",
+      "sql": "INSERT INTO this (sensor, temp, first_seen)\nVALUES (#{payload.sensor}, #{payload.temp}, :timestamp)\nON CONFLICT (sensor) DO UPDATE SET temp = EXCLUDED.temp\nRETURNING temp AS value",
+      "x": 365, "y": 110, "wires": [["result"]] },
+    { "id": "result", "type": "debug", "z": "sql-demo", "name": "测试表返回 21", "field": "value", "x": 605, "y": 110, "wires": [] }
+  ]
+}

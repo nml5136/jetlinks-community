@@ -43,6 +43,7 @@ import org.jetlinks.community.auth.entity.MenuEntity;
 import org.jetlinks.community.auth.entity.MenuView;
 import org.jetlinks.reactor.ql.utils.CastUtils;
 import org.reactivestreams.Publisher;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
@@ -80,6 +81,15 @@ public class DefaultMenuService
     private final ReactiveCacheManager cacheManager;
 
     private final MenuProperties properties;
+
+    /** Filters the signed-in user's navigation only. It does not modify menu storage or grants. */
+    @FunctionalInterface
+    public interface UserMenuVisibility {
+        boolean isVisible(MenuView menu);
+    }
+
+    @Autowired(required = false)
+    private List<UserMenuVisibility> visibility = List.of();
 
 
     public static final String MENU_CACHE_KEY = "menus-cache";
@@ -337,12 +347,16 @@ public class DefaultMenuService
         if (queryParam.getSorts().isEmpty()) {
             queryParam.toQuery().orderByAsc(MenuEntity::getSortIndex);
         }
-        return properties.isAllowAllMenu(auth)
+        Flux<MenuView> menus = properties.isAllowAllMenu(auth)
             ? this
             .getMenuViews(queryParam, menu -> true)
             .doOnNext(MenuView::grantAll)
             : this
             .getGrantedMenus(queryParam, auth.getDimensions());
+        for (UserMenuVisibility filter : visibility) {
+            menus = menus.filter(filter::isVisible);
+        }
+        return menus;
     }
 
 }

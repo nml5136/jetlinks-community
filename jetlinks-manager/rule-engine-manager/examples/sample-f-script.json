@@ -1,0 +1,13 @@
+{
+  "format": "node-red",
+  "contract": 1,
+  "flows": [
+    { "id": "script-demo", "type": "tab", "label": "脚本双出口", "disabled": true },
+    { "id": "source", "type": "inject", "z": "script-demo", "name": "注入 20 ℃", "payloadType": "number", "payload": "20", "x": 115, "y": 120, "wires": [["calc"]] },
+    { "id": "calc", "type": "function", "z": "script-demo", "name": "换算并分流", "mode": "script", "outputs": 2,
+      "func": "handler.onMessage(function (msg) {\n    var c = Number(msg.data.value);\n    if (!isFinite(c)) return null;\n    var result = {value: c * 1.8 + 32, celsius: c};\n    return c >= 30 ? [result, null] : [null, result];\n});",
+      "x": 310, "y": 120, "wires": [["high"], ["normal"]] },
+    { "id": "high", "type": "debug", "z": "script-demo", "name": "高温 ℉", "field": "value", "x": 530, "y": 80, "wires": [] },
+    { "id": "normal", "type": "debug", "z": "script-demo", "name": "常温 68 ℉", "field": "value", "x": 540, "y": 165, "wires": [] }
+  ]
+}

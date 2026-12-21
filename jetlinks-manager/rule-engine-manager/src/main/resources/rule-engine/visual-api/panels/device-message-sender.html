@@ -1,0 +1,77 @@
+<script type="text/html" data-template-name="device-message-sender">
+    <div class="form-row"><label for="node-input-name">名称</label><input id="node-input-name" placeholder="设备消息"></div>
+    <div class="form-row"><label for="node-input-operation">消息操作</label><select id="node-input-operation"><option value="read">读取属性</option><option value="write">写入属性</option><option value="invoke">调用功能</option></select></div>
+    <div class="form-row"><label for="node-input-resource">资源</label><select id="node-input-resource"></select></div>
+    <div class="form-row"><label for="node-input-payload">写入值 / 入参</label><textarea id="node-input-payload" rows="4" style="width:70%;font-family:monospace"></textarea></div>
+    <div class="form-row"><label>附加设备</label><button id="station-add-device" class="red-ui-button" type="button">加入当前设备</button>
+        <div class="station-columns" id="station-device-set"></div>
+    </div>
+    <div class="form-row"><label for="node-input-stateOperator">离线处理</label><select id="node-input-stateOperator"><option value="all">直接发送指令</option><option value="ignoreOffline">忽略离线设备</option></select></div>
+    <div class="form-row"><label for="node-input-waitType">返回结果</label><select id="node-input-waitType"><option value="sync">等待设备回复</option><option value="forget">忽略回复，不向下游输出</option></select></div>
+    <div class="form-row"><label for="node-input-concurrency">并行度</label><input id="node-input-concurrency"></div>
+    <div class="form-row"><label for="node-input-timeout">超时</label><input id="node-input-timeout"></div>
+    <p class="station-hint">选择同一产品和指令的设备，最多 32 台。当前选择始终参与，切换产品或指令会清空附加设备。写入值可用 {{value}}，功能入参示例 {"speed":"{{value}}"}。启用后将真实下发指令。</p>
+</script>
+<script type="text/javascript">
+    RED.nodes.registerType('device-message-sender', {
+        paletteLabel: '设备消息',
+        category: 'devices', color: '#b7dcf5', inputs: 1, outputs: 1, icon: 'device.svg',
+        defaults: {
+            name: { value: '' },
+            operation: { value: 'read', required: true },
+            resource: { value: '', required: true },
+            payload: { value: '{{value}}' },
+            stateOperator: { value: 'all' },
+            waitType: { value: 'sync' },
+            concurrency: { value: '1' },
+            timeout: { value: '12s' },
+            deviceIds: { value: [] }
+        },
+        label: function () { return this.name || '设备消息' },
+        oneditprepare: function () {
+            window.visualStation.defaults(this, { stateOperator: 'all', waitType: 'sync', concurrency: '1', timeout: '12s' })
+            window.visualStation.resource(this, 'resource')
+            const selection = $('#node-input-resource')
+            const devices = this._devices = new Map((this.deviceIds || []).map(id => [id, id]))
+            const group = ref => ref?.split(':').filter((_, i) => i !== 2).join(':')
+            let current = group(this.resource)
+            function draw() {
+                const list = $('#station-device-set').empty()
+                for (const [id, name] of devices) {
+                    $('<button type="button" class="red-ui-button">').text(name + ' ×').attr('title', '移除 ' + id)
+                        .on('click', () => { devices.delete(id); draw() }).appendTo(list)
+                }
+                $('#station-add-device').prop('disabled', !selection.val() || devices.size >= 31)
+            }
+            selection.on('change', () => {
+                if (selection.val()) {
+                    const next = group(selection.val())
+                    if (next !== current) devices.clear()
+                    current = next
+                }
+                draw()
+            })
+            $('#station-add-device').on('click', () => {
+                const id = selection.val()?.split(':')[2]
+                if (id) devices.set(id, $('[data-resource="devices"] option:selected').text() || id)
+                draw()
+            })
+            draw()
+            const mode = $('#node-input-operation'), data = $('#node-input-payload')
+            function display () {
+                data.closest('.form-row').toggle(mode.val() !== 'read')
+                if (mode.val() === 'invoke' && data.val() === '{{value}}') data.val('{}')
+                if (mode.val() === 'write' && data.val() === '{}') data.val('{{value}}')
+            }
+            mode.on('change', display)
+            display()
+        },
+        oneditcancel: function () { delete this._devices },
+        oneditsave: function () {
+            const current = $('#node-input-resource').val()?.split(':')[2]
+            this.deviceIds = [...this._devices.keys()].filter(id => id !== current)
+            delete this._devices
+        }
+    })
+</script>
+<script type="text/html" data-help-name="device-message-sender"><p>选择同一产品和指令的设备，最多 32 台。当前选择始终参与，切换产品或指令会清空附加设备。写入值可用 {{value}}，功能入参示例 {"speed":"{{value}}"}。启用后将真实下发指令。</p></script>

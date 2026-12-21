@@ -1,0 +1,24 @@
+<script type="text/html" data-template-name="status">
+    <div class="form-row"><label for="node-input-name">名称</label><input id="node-input-name" placeholder="监听状态"></div>
+    <div class="form-row"><label for="node-input-watch">监听节点</label><select id="node-input-watch"></select></div>
+    <div class="form-row"><label for="node-input-watchAll">全部节点</label><input type="checkbox" id="node-input-watchAll" style="width:auto"> 排除监听节点和当前监听分支</div>
+    <p class="station-hint">按住 Ctrl 或 ⌘ 可多选。所选任务的运行结果发生变化时触发，使用 status 读取状态。</p>
+</script>
+<script type="text/javascript">
+    RED.nodes.registerType('status', {
+        paletteLabel: '监听状态',
+        category: 'common', color: '#cbe4fa', inputs: 0, outputs: 1, icon: 'status.svg',
+        defaults: {
+            name: { value: '' },
+            watch: { value: '' }, scope: { value: [] }, watchAll: { value: false }
+        },
+        label: function () { return this.name || '监听状态' },
+        oneditprepare: function () {
+            window.visualStation.related(this, 'watch')
+        },
+        oneditsave: function () {
+            this.scope = $('#node-input-watchAll').prop('checked') ? [] : $('#station-related').val() || []
+        }
+    })
+</script>
+<script type="text/html" data-help-name="status"><p>所选任务的运行结果发生变化时触发，使用 status 读取状态。</p></script>

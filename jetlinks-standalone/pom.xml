@@ -333,6 +333,16 @@
             <artifactId>rule-engine-manager</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <dependency>
+            <groupId>org.apache.kafka</groupId>
+            <artifactId>kafka-clients</artifactId>
+            <version>3.5.1</version>
+        </dependency>
+        <dependency>
+            <groupId>com.rabbitmq</groupId>
+            <artifactId>amqp-client</artifactId>
+            <version>5.14.3</version>
+        </dependency>
 
         <dependency>
             <groupId>org.jetlinks</groupId>

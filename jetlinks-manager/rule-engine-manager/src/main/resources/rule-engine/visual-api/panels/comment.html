@@ -1,0 +1,13 @@
+<script type="text/html" data-template-name="comment">
+    <div class="form-row"><label for="node-input-name">标题</label><input id="node-input-name" placeholder="注释"></div>
+    <div class="form-row"><label for="node-input-info">说明</label><textarea id="node-input-info" maxlength="2048" rows="8"></textarea></div>
+</script>
+<script type="text/javascript">
+    RED.nodes.registerType('comment', {
+        paletteLabel: '注释',
+        category: 'common', color: '#fafafa', inputs: 0, outputs: 0, icon: 'comment.svg',
+        defaults: { name: { value: '' }, info: { value: '' } },
+        label: function () { return this.name || '注释' }
+    })
+</script>
+<script type="text/html" data-help-name="comment"><p>在画布上记录说明。注释不参与运行。</p></script>

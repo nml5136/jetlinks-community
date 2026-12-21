@@ -1,0 +1,18 @@
+{
+  "format": "node-red",
+  "contract": 1,
+  "flows": [
+    { "id": "heat-test", "type": "tab", "label": "温度告警与模板通知", "disabled": true },
+    { "id": "sensor", "type": "device-property", "z": "heat-test", "source": "source-1",
+      "name": "设备温度", "x": 135, "y": 165, "wires": [["window"]] },
+    { "id": "window", "type": "threshold-window", "z": "heat-test",
+      "name": "连续两次达标", "high": "80", "low": "75", "count": 2, "gap": 5,
+      "x": 340, "y": 165, "wires": [["hot"], ["cool"]] },
+    { "id": "hot", "type": "alarm", "z": "heat-test", "alarm": "alarm-2", "mode": "trigger",
+      "name": "温升告警", "x": 550, "y": 110, "wires": [["send"]] },
+    { "id": "cool", "type": "alarm", "z": "heat-test", "alarm": "alarm-2", "mode": "relieve",
+      "name": "温度恢复", "x": 550, "y": 220, "wires": [[]] },
+    { "id": "send", "type": "notify", "z": "heat-test", "channel": "channel-3",
+      "name": "模板通知", "x": 755, "y": 110, "wires": [] }
+  ]
+}

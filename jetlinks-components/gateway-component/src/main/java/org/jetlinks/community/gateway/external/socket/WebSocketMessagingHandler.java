@@ -26,6 +26,7 @@ import org.hswebframework.web.logger.ReactiveLogger;
 import org.jetlinks.community.gateway.external.Message;
 import org.jetlinks.community.gateway.external.MessagingManager;
 import org.jetlinks.community.gateway.external.SubscribeRequest;
+import org.jetlinks.community.gateway.external.SubscriptionAuthorization;
 import org.springframework.core.io.buffer.DataBufferFactory;
 import org.springframework.util.StringUtils;
 import org.springframework.web.reactive.socket.CloseStatus;
@@ -117,6 +118,10 @@ public class WebSocketMessagingHandler implements WebSocketHandler {
                             Map<String, String> context = new HashMap<>();
                             context.put("userId", auth.getUser().getId());
                             context.put("userName", auth.getUser().getName());
+                            SubscriptionAuthorization refresh = () -> userTokenManager.getByToken(token)
+                                .filter(current -> current.isNormal() && !current.checkExpired()
+                                    && auth.getUser().getId().equals(current.getUserId()))
+                                .flatMap(current -> authenticationManager.getByUserId(current.getUserId()));
                             Disposable sub = messagingManager
                                 .subscribe(SubscribeRequest.of(request, auth))
                                 .doOnEach(ReactiveLogger.onError(err -> log.error("{}", err.getMessage(), err)))
@@ -134,7 +139,7 @@ public class WebSocketMessagingHandler implements WebSocketHandler {
                                     subs.remove(request.getId());
                                 })
                                 .transform(session::send)
-                                .contextWrite(Context.of(Authentication.class, auth))
+                                .contextWrite(Context.of(Authentication.class, auth, SubscriptionAuthorization.class, refresh))
                                 .subscribe();
                             if (!sub.isDisposed()) {
                                 subs.put(request.getId(), sub);

@@ -1,0 +1,15 @@
+<script type="text/html" data-template-name="device-info">
+    <div class="form-row"><label for="node-input-name">名称</label><input id="node-input-name" placeholder="设备信息"></div>
+    <div class="form-row"><label for="node-input-source">查询设备</label><select id="node-input-source"></select></div>
+    <p class="station-hint">留空时直接连接设备属性、事件或上下线节点。也可以指定要查询的产品和设备。</p>
+</script>
+<script type="text/javascript">
+    RED.nodes.registerType('device-info', {
+        paletteLabel: '设备信息',
+        category: 'devices', color: '#f7e7c8', inputs: 1, outputs: 1, icon: 'device.svg',
+        defaults: { name: { value: '' }, source: { value: '' } },
+        label: function () { return this.name || '设备信息' },
+        oneditprepare: function () { window.visualStation.resource(this, 'source') }
+    })
+</script>
+<script type="text/html" data-help-name="device-info"><p>补充设备 ID、产品 ID 和设备名称。默认使用消息来源设备。指定设备时，按节点内选择的设备读取本地注册信息，不下发设备命令。模拟时用设备 ID 代替实时名称。</p></script>
