@@ -85,6 +85,32 @@ public class CollectorRuntime {
             ? Flux.empty() : session.diagnostics();
     }
 
+    /** Read-only catalogue. Never expose connection settings or start a second poller. */
+    public record Point(String channel, String channelName, String collector, String collectorName,
+                        String id, String name, boolean polling) {}
+
+    public Flux<Point> points() {
+        return Flux.defer(() -> Flux.fromIterable(sessions.values()))
+            .filter(session -> session.config.enabled())
+            .concatMap(session -> Flux.fromIterable(session.config.collectors())
+                .concatMap(collector -> Flux.fromIterable(collector.points())
+                    .map(point -> new Point(session.config.id(), session.config.name(), collector.id(), collector.name(),
+                        point.id(), point.name(), session.automatic))));
+    }
+
+    public Flux<CollectorDiagnostic> readings(String channel, String collector, String point) {
+        return Flux.defer(() -> {
+            Session session = sessions.get(channel);
+            if (session == null || !session.automatic) {
+                return Flux.error(new IllegalStateException("采集通道未启用轮询"));
+            }
+            return session.observers.asFlux()
+                .filter(row -> collector.equals(row.collectorId()) && point.equals(row.pointId()))
+                .takeUntilOther(session.stopped.asMono())
+                .concatWith(Mono.error(new IllegalStateException("采集通道已变更，请核对点位")));
+        });
+    }
+
     /** A trial never updates polling diagnostics or publishes a device message. */
     Flux<CollectorDiagnostic> trial(ChannelConfig config, String collectorId, List<String> ids) {
         Session session = sessions.get(config.id());
@@ -152,6 +178,7 @@ public class CollectorRuntime {
         private final Sinks.Empty<Void> stopped = Sinks.empty();
         private final Disposable.Composite jobs = Disposables.composite();
         private final Map<PointKey, CollectorDiagnostic> latest = new ConcurrentHashMap<>();
+        private final Sinks.Many<CollectorDiagnostic> observers = Sinks.many().multicast().directBestEffort();
         private final Map<PointKey, Observation> observations = new ConcurrentHashMap<>();
 
         Session(ChannelConfig config) {
@@ -254,13 +281,18 @@ public class CollectorRuntime {
                 })
                 .doOnNext(results -> results.forEach(result -> {
                     PointKey key = new PointKey(collector.id(), result.pointId());
-                    latest.compute(key, (ignored, previous) -> {
+                    CollectorDiagnostic row = latest.compute(key, (ignored, previous) -> {
                         Long lastGood = previous == null ? null : previous.lastGoodTime();
                         if ("GOOD".equals(result.quality())) {
                             lastGood = result.timestamp();
                         }
                         return CollectorDiagnostic.of(collector.id(), result, lastGood);
                     });
+                    if (observers.currentSubscriberCount() > 0) {
+                        synchronized (observers) {
+                            observers.tryEmitNext(row);
+                        }
+                    }
                 }))
                 .then();
         }
