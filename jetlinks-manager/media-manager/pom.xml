@@ -15,6 +15,13 @@
             <groupId>org.jetlinks.community</groupId>
             <artifactId>common-component</artifactId>
             <version>${project.version}</version>
+            <exclusions>
+                <!-- R2DBC tests use the MVStore embedded in H2. -->
+                <exclusion>
+                    <groupId>com.h2database</groupId>
+                    <artifactId>h2-mvstore</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
         <dependency>
             <groupId>org.hswebframework.web</groupId>
