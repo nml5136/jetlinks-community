@@ -1,0 +1,32 @@
+{
+  "name": "网络录像机",
+  "description": "在网关设备产品中导入。通道统计由支持完整目录的接入协议上报，未取得目录时不填零。",
+  "properties": [
+    {
+      "id": "channelCount", "name": "通道总数",
+      "valueType": {"type": "int", "min": 0},
+      "expands": {"source": "device", "type": ["report"]}
+    },
+    {
+      "id": "onlineChannelCount", "name": "在线通道数",
+      "valueType": {"type": "int", "min": 0},
+      "expands": {"source": "device", "type": ["report"]}
+    },
+    {
+      "id": "storageState", "name": "存储状态",
+      "description": "由支持存储状态查询的录像机上报。",
+      "valueType": {
+        "type": "enum",
+        "elements": [
+          {"value": "normal", "text": "正常"},
+          {"value": "fault", "text": "异常"},
+          {"value": "unknown", "text": "未知"}
+        ]
+      },
+      "expands": {"source": "device", "type": ["report"]}
+    }
+  ],
+  "events": [],
+  "functions": [],
+  "tags": []
+}

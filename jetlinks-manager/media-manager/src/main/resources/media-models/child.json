@@ -1,0 +1,49 @@
+{
+  "name": "录像机子摄像头",
+  "description": "在网关子设备产品中导入。仅上报视频信号状态和变化事件，设备在线状态由接入协议维护。",
+  "properties": [
+    {
+      "id": "streamState", "name": "视频信号状态",
+      "valueType": {
+        "type": "enum",
+        "elements": [
+          {"value": "idle", "text": "未取流"},
+          {"value": "healthy", "text": "正常"},
+          {"value": "lost", "text": "丢失"},
+          {"value": "unknown", "text": "未知"}
+        ]
+      },
+      "expands": {"source": "device", "type": ["report"]}
+    }
+  ],
+  "events": [
+    {
+      "id": "videoLost", "name": "视频信号丢失",
+      "expands": {"level": "warn"},
+      "valueType": {
+        "type": "object",
+        "properties": [
+          {"id": "occurredAt", "name": "变化时间（毫秒）", "valueType": {"type": "long"}},
+          {"id": "source", "name": "视频源标识", "valueType": {"type": "string"}},
+          {"id": "channelId", "name": "录像机通道标识", "valueType": {"type": "string"}},
+          {"id": "reason", "name": "变化原因", "valueType": {"type": "string"}}
+        ]
+      }
+    },
+    {
+      "id": "videoRestored", "name": "视频信号恢复",
+      "expands": {"level": "ordinary"},
+      "valueType": {
+        "type": "object",
+        "properties": [
+          {"id": "occurredAt", "name": "变化时间（毫秒）", "valueType": {"type": "long"}},
+          {"id": "source", "name": "视频源标识", "valueType": {"type": "string"}},
+          {"id": "channelId", "name": "录像机通道标识", "valueType": {"type": "string"}},
+          {"id": "reason", "name": "变化原因", "valueType": {"type": "string"}}
+        ]
+      }
+    }
+  ],
+  "functions": [],
+  "tags": []
+}
