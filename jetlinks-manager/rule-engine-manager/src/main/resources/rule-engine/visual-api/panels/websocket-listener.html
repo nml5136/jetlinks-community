@@ -1,0 +1,21 @@
+<script type="text/html" data-template-name="websocket-listener">
+    <div class="form-row"><label for="node-config-input-name">名称</label><input id="node-config-input-name" placeholder="WebSocket 监听"></div>
+    <div class="form-row"><label for="node-config-input-resource">网络资源</label><select id="node-config-input-resource"></select></div>
+    <div class="form-row"><label for="node-config-input-path">相对路径</label><input id="node-config-input-path" placeholder="/messages"></div>
+    <div class="form-row"><label for="node-config-input-wholemsg">整条消息</label><input type="checkbox" style="width:auto" id="node-config-input-wholemsg"></div>
+    <p class="station-hint">启用整条消息时按 JSON 收发全部可用字段，连接身份和认证信息仅由本站维护。</p>
+</script>
+<script type="text/javascript">
+    RED.nodes.registerType('websocket-listener', {
+        category: 'config',
+        defaults: {
+            name: { value: '' },
+            resource: { value: '', required: true },
+            path: { value: '/messages', required: true },
+            wholemsg: { value: false }
+        },
+        label: function () { return this.name || 'WebSocket 监听 ' + this.path },
+        oneditprepare: function () { window.visualStation.resource(this, 'resource', [], '#node-config-input-') }
+    })
+</script>
+<script type="text/html" data-help-name="websocket-listener"><p>启用整条消息时按 JSON 收发全部可用字段，连接身份和认证信息仅由本站维护。</p></script>

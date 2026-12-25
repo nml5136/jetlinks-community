@@ -1,0 +1,44 @@
+<script type="text/html" data-template-name="inject">
+    <div class="form-row"><label for="node-input-name">名称</label><input id="node-input-name" placeholder="注入"></div>
+    <div class="form-row"><label for="node-input-payloadType">数据类型</label><select id="node-input-payloadType"><option value="timestamp">时间戳</option><option value="number">数字</option><option value="string">文本</option><option value="boolean">布尔</option><option value="json">JSON</option></select></div>
+    <div class="form-row"><label for="node-input-payload">内容</label><textarea rows="4" id="node-input-payload" spellcheck="false" style="width:70%;font-family:monospace" ></textarea></div>
+    <div class="form-row"><label for="node-input-topic">主题</label><input id="node-input-topic"></div>
+    <div class="form-row"><label for="node-input-once">启动时注入</label><input id="node-input-once" type="checkbox" style="width:auto"></div>
+    <div class="form-row"><label for="node-input-onceDelay">延迟秒数</label><input id="node-input-onceDelay" type="number" min="0" step="0.1"></div>
+    <div class="form-row"><label for="station-cycle">重复方式</label><select id="station-cycle"><option value="">不重复</option><option value="repeat">固定间隔</option><option value="crontab">Cron</option></select></div>
+    <div class="form-row"><label for="node-input-repeat">间隔秒数</label><input id="node-input-repeat" type="number" min="1"></div>
+    <div class="form-row"><label for="node-input-crontab">Cron</label><input id="node-input-crontab" placeholder="0 0/5 * * * ?"></div>
+    <p class="station-hint">可从运行诊断手动注入。自动注入仅在当前发布版本启用时生效，停用后取消。</p>
+</script>
+<script type="text/javascript">
+    RED.nodes.registerType('inject', {
+        paletteLabel: '注入',
+        category: 'common', color: '#cbe4fa', inputs: 0, outputs: 1, icon: 'inject.svg',
+        defaults: {
+            name: { value: '' },
+            payloadType: { value: 'timestamp' },
+            payload: { value: '' },
+            topic: { value: '' },
+            once: { value: false },
+            onceDelay: { value: '0.1' },
+            repeat: { value: '' },
+            crontab: { value: '' }
+        },
+        label: function () { return this.name || '注入' },
+        oneditprepare: function () {
+            const original = this.payloadType || 'timestamp'
+            $('#node-input-payloadType').val(({date:'timestamp',num:'number',bool:'boolean',str:'string'})[original] || original)
+            window.visualStation.defaults(this, {onceDelay:'0.1'})
+            $('#node-input-once').on('change', function () {
+                $('#node-input-onceDelay').closest('.form-row').toggle(this.checked)
+            }).trigger('change')
+            $('#station-cycle').val(this.repeat ? 'repeat' : this.crontab ? 'crontab' : '').on('change', function () {
+                for (const key of ['repeat','crontab']) $('#node-input-' + key).closest('.form-row').toggle(key === this.value)
+            }).trigger('change')
+        },
+        oneditsave: function () {
+            for (const key of ['repeat','crontab']) if ($('#station-cycle').val() !== key) $('#node-input-' + key).val('')
+        }
+    })
+</script>
+<script type="text/html" data-help-name="inject"><p>可从运行诊断手动注入。自动注入仅在当前发布版本启用时生效，停用后取消。</p></script>

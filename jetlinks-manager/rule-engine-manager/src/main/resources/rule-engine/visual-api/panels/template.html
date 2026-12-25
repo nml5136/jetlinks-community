@@ -1,0 +1,26 @@
+<script type="text/html" data-template-name="template">
+    <div class="form-row"><label for="node-input-name">名称</label><input id="node-input-name" placeholder="文本模板"></div>
+    <div class="form-row"><label for="node-input-template">模板内容</label><textarea rows="4" id="node-input-template" spellcheck="false" style="width:70%;font-family:monospace" ></textarea></div>
+    <div class="form-row"><label for="node-input-target">目标字段</label><input id="node-input-target"></div>
+    <div class="form-row"><label for="node-input-syntax">处理方式</label><select id="node-input-syntax"><option value="mustache">替换变量</option><option value="plain">原样输出</option></select></div>
+    <div class="form-row"><label for="node-input-output">输出格式</label><select id="node-input-output"><option value="str">文本</option><option value="json">JSON</option></select></div>
+    <p class="station-hint">用 {{payload.temp}} 读取嵌套字段。目标可填 value、payload 或 field_ 开头的字段。</p>
+</script>
+<script type="text/javascript">
+    RED.nodes.registerType('template', {
+        paletteLabel: '文本模板',
+        category: 'function', color: '#f8dfaa', inputs: 1, outputs: 1, icon: 'template.svg',
+        defaults: {
+            name: { value: '' },
+            template: { value: '设备 {{deviceId}} 上报 {{value}}{{unit}}', required: true },
+            target: { value: 'value', required: true },
+            syntax: { value: 'mustache' },
+            output: { value: 'str' }
+        },
+        label: function () { return this.name || '文本模板' },
+        oneditprepare: function () {
+            window.visualStation.defaults(this, {target: this.field || 'value', template:'{{value}}', syntax:'mustache', output:'str'})
+        }
+    })
+</script>
+<script type="text/html" data-help-name="template"><p>用 {{payload.temp}} 读取嵌套字段。目标可填 value、payload 或 field_ 开头的字段。</p></script>

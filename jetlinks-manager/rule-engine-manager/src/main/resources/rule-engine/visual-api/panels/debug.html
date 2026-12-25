@@ -1,0 +1,22 @@
+<script type="text/html" data-template-name="debug">
+    <div class="form-row"><label for="node-input-name">名称</label><input id="node-input-name" placeholder="调试"></div>
+    <div class="form-row"><label for="node-input-field">来源字段</label><input id="node-input-field"></div>
+    <div class="form-row"><label for="node-input-active">启用调试</label><input type="checkbox" id="node-input-active" style="width:auto"></div>
+    <p class="station-hint">填写 value 或 payload.temp 等字段路径，填写 * 查看消息摘要。运行记录仅显示可用的诊断字段。</p>
+</script>
+<script type="text/javascript">
+    RED.nodes.registerType('debug', {
+        paletteLabel: '调试',
+        category: 'common', color: '#cbe4fa', inputs: 1, outputs: 0, icon: 'debug.svg',
+        defaults: {
+            name: { value: '' },
+            field: { value: 'value', required: true }, active: { value: true }
+        },
+        label: function () { return this.name || '调试' },
+        oneditprepare: function () {
+            window.visualStation.defaults(this, {field: String(this.complete) === 'true' ? '*' : this.complete || 'value'})
+            $('#node-input-active').prop('checked', this.active !== false)
+        }
+    })
+</script>
+<script type="text/html" data-help-name="debug"><p>在运行记录中查看选中字段的诊断摘要。消息内容不会写入控制台。</p></script>

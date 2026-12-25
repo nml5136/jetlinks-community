@@ -1,0 +1,30 @@
+<script type="text/html" data-template-name="rabbitmq-consumer">
+    <div class="form-row"><label for="node-input-name">名称</label><input id="node-input-name" placeholder="订阅 RabbitMQ"></div>
+    <div class="form-row"><label for="node-input-resource">资源</label><select id="node-input-resource"></select></div>
+    <div class="form-row"><label for="node-input-queue">队列</label><input id="node-input-queue"></div>
+    <div class="form-row"><label for="node-input-exchange">交换机</label><input id="node-input-exchange" placeholder="留空则使用队列"></div>
+    <div class="form-row"><label for="node-input-routingKey">路由键</label><input id="node-input-routingKey"></div>
+    <div class="form-row"><label for="node-input-datatype">接收格式</label><select id="node-input-datatype"><option value="auto">自动识别数值和布尔值</option><option value="text">UTF-8 文本</option><option value="json">JSON</option><option value="base64">二进制转 Base64</option><option value="hex">二进制转十六进制</option></select></div>
+    <p class="station-hint">可直接订阅已有队列，或按路由键将临时队列绑定到已有交换机。</p>
+</script>
+<script type="text/javascript">
+    RED.nodes.registerType('rabbitmq-consumer', {
+        paletteLabel: '订阅 RabbitMQ',
+        category: 'queues', color: '#ddc9ea', inputs: 0, outputs: 1, icon: 'rabbitmq.svg',
+        defaults: {
+            name: { value: '' },
+            resource: { value: '', required: true },
+            queue: { value: '', validate: function (v) { return !!(v || $('#node-input-exchange').val() || this.exchange) } },
+            exchange: { value: '' },
+            routingKey: { value: '' },
+            datatype: { value: 'auto' }
+        },
+        label: function () { return this.name || '订阅 RabbitMQ' },
+        oneditprepare: function () {
+            window.visualStation.defaults(this, { datatype: 'auto' })
+            window.visualStation.transport(this)
+            window.visualStation.resource(this, 'resource')
+        }
+    })
+</script>
+<script type="text/html" data-help-name="rabbitmq-consumer"><p>可直接订阅已有队列，或按路由键将临时队列绑定到已有交换机。</p></script>

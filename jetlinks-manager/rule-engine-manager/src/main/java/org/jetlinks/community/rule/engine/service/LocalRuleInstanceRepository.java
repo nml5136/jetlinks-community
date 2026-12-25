@@ -20,6 +20,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.jetlinks.community.rule.engine.entity.RuleInstanceEntity;
 import org.jetlinks.community.rule.engine.entity.SceneEntity;
 import org.jetlinks.community.rule.engine.enums.RuleInstanceState;
+import org.jetlinks.community.rule.engine.visual.NodeRedRuleModelParserStrategy;
 import org.jetlinks.rule.engine.api.RuleEngine;
 import org.jetlinks.rule.engine.api.model.RuleEngineModelParser;
 import org.jetlinks.rule.engine.cluster.RuleInstance;
@@ -52,6 +53,7 @@ public class LocalRuleInstanceRepository implements RuleInstanceRepository, Comm
                     .createQuery()
                     .where(RuleInstanceEntity::getState, RuleInstanceState.started)
                     .fetch()
+                    .filter(LocalRuleInstanceRepository::isOrdinaryInstance)
                     .flatMap(en -> Mono
                         .fromCallable(() -> en.toRuleInstance(parser))
                         .onErrorResume(err -> {
@@ -80,6 +82,7 @@ public class LocalRuleInstanceRepository implements RuleInstanceRepository, Comm
                 .where(RuleInstanceEntity::getId, id)
                 .and(RuleInstanceEntity::getState, RuleInstanceState.started)
                 .fetch()
+                .filter(LocalRuleInstanceRepository::isOrdinaryInstance)
                 .map(en -> en.toRuleInstance(parser)),
             sceneService
                 .createQuery()
@@ -90,6 +93,11 @@ public class LocalRuleInstanceRepository implements RuleInstanceRepository, Comm
         );
     }
 
+
+    private static boolean isOrdinaryInstance(RuleInstanceEntity entity) {
+        // Only the visual deployment service may restore a reviewed graph.
+        return !NodeRedRuleModelParserStrategy.FORMAT.equals(entity.getModelType());
+    }
 
     @Override
     public void run(String... args) throws Exception {

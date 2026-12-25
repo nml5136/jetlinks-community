@@ -1,0 +1,18 @@
+<script type="text/html" data-template-name="device-state">
+    <div class="form-row"><label for="node-input-name">名称</label><input id="node-input-name" placeholder="设备上下线"></div>
+    <div class="form-row"><label for="node-input-source">来源设备</label><select id="node-input-source"></select></div>
+    <div class="form-row"><label for="node-input-state">状态</label><select id="node-input-state"><option value="offline">离线</option><option value="online">上线</option></select></div>
+    <p class="station-hint">只接收明确的上下线消息，不根据缺少上报推断掉线。</p>
+</script>
+<script type="text/javascript">
+    RED.nodes.registerType('device-state', {
+        paletteLabel: '设备上下线',
+        category: 'devices', color: '#cbe4fa', inputs: 0, outputs: 1, icon: 'status.svg',
+        defaults: { name: { value: '' }, source: { value: '', required: true }, state: { value: 'offline', required: true } },
+        label: function () { return this.name || '设备上下线' },
+        oneditprepare: function () {
+            window.visualStation.resource(this, 'source', RED.settings.visualSources)
+        }
+    })
+</script>
+<script type="text/html" data-help-name="device-state"><p>输入来自本站允许的设备，state 为 online 或 offline，value 为布尔值。</p></script>

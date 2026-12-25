@@ -19,9 +19,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.jetlinks.community.gateway.monitor.DeviceGatewayMonitor;
 import org.jetlinks.community.gateway.monitor.GatewayMonitors;
 import org.jetlinks.core.message.Message;
+import org.jetlinks.supports.server.DecodedClientMessageHandler;
 import reactor.core.Disposable;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
+import reactor.core.publisher.Sinks;
 
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -40,6 +42,7 @@ public abstract class AbstractDeviceGateway implements DeviceGateway {
     private volatile GatewayState state = GatewayState.shutdown;
 
     protected final DeviceGatewayMonitor monitor;
+    private volatile Sinks.Many<Message> decoded;
 
     public AbstractDeviceGateway(String id) {
         this.id = id;
@@ -53,7 +56,25 @@ public abstract class AbstractDeviceGateway implements DeviceGateway {
 
     @Override
     public Flux<Message> onMessage() {
-        return Flux.empty();
+        var messages = decoded;
+        return messages == null ? Flux.empty() : messages.asFlux();
+    }
+
+    /** Observe only messages accepted by the original handler, without replacing its acknowledgement or session logic. */
+    protected final DecodedClientMessageHandler observeDecoded(DecodedClientMessageHandler handler) {
+        Sinks.Many<Message> messages = Sinks.many().multicast().directBestEffort();
+        decoded = messages;
+        return (device, message) -> {
+            var result = handler.handleMessage(device, message);
+            if (messages.currentSubscriberCount() == 0) return result;
+            return result.doOnNext(accepted -> {
+                if (!accepted || !isStarted()) return;
+                // Concurrent devices can complete on different event loops. Never queue messages for absent observers.
+                synchronized (messages) {
+                    messages.tryEmitNext(message);
+                }
+            });
+        };
     }
 
     @Override

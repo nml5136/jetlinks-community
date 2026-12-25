@@ -1,0 +1,25 @@
+<script type="text/html" data-template-name="plugin">
+    <div class="form-row"><label for="node-input-name">名称</label><input id="node-input-name" placeholder="插件"></div>
+    <div class="form-row"><label for="node-input-resource">资源</label><select id="node-input-resource"></select></div>
+    <div class="form-row"><label for="node-input-options">插件参数</label><textarea id="node-input-options" rows="4" style="width:70%;font-family:monospace"></textarea></div>
+    <p class="station-hint">仅调用已安装并提供规则执行能力的插件。参数为 JSON 对象。</p>
+</script>
+<script type="text/javascript">
+    RED.nodes.registerType('plugin', {
+        paletteLabel: '插件',
+        category: 'advanced', color: '#cfdbec', inputs: 1, outputs: 1, icon: 'cog.svg',
+        defaults: {
+            name: { value: '' },
+            resource: { value: '', required: true },
+            options: { value: '{}', required: true }
+        },
+        label: function () { return this.name || '插件' },
+        oneditprepare: function () {
+            window.visualStation.resource(this, 'resource')
+            this._dispose = window.visualStation.parameters(this, 'options')
+        },
+        oneditsave: function () { this._dispose?.(); delete this._dispose },
+        oneditcancel: function () { this._dispose?.(); delete this._dispose }
+    })
+</script>
+<script type="text/html" data-help-name="plugin"><p>仅调用已安装并提供规则执行能力的插件。参数为 JSON 对象。</p></script>

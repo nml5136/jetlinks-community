@@ -75,7 +75,7 @@ public class MqttClientDeviceGateway extends AbstractDeviceGateway {
         this.mqttClient = Objects.requireNonNull(mqttClient, "mqttClient");
         this.registry = Objects.requireNonNull(registry, "registry");
         setProtocol(protocol);
-        this.helper = new DeviceGatewayHelper(registry, sessionManager, clientMessageHandler);
+        this.helper = new DeviceGatewayHelper(registry, sessionManager, observeDecoded(clientMessageHandler));
     }
 
     protected Mono<ProtocolSupport> getProtocol() {

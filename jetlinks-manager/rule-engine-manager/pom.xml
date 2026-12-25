@@ -51,4 +51,62 @@
 
     </dependencies>
 
+    <build>
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+                <filtering>false</filtering>
+            </resource>
+            <resource>
+                <directory>ui/dist</directory>
+                <targetPath>rule-engine/visual-editor</targetPath>
+                <filtering>false</filtering>
+            </resource>
+        </resources>
+    </build>
+    <!-- Opt in on clean CI builds. A prebuilt ui/dist can also be packaged without Node.js. -->
+    <profiles>
+        <profile>
+            <id>rule-editor-ui</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>exec-maven-plugin</artifactId>
+                        <version>3.5.0</version>
+                        <configuration>
+                            <workingDirectory>${project.basedir}/ui</workingDirectory>
+                            <executable>npm</executable>
+                        </configuration>
+                        <executions>
+                            <execution>
+                                <id>install-rule-editor-ui</id>
+                                <phase>generate-resources</phase>
+                                <goals><goal>exec</goal></goals>
+                                <configuration>
+                                    <arguments>
+                                        <argument>ci</argument>
+                                        <argument>--ignore-scripts</argument>
+                                        <argument>--no-audit</argument>
+                                        <argument>--no-fund</argument>
+                                    </arguments>
+                                </configuration>
+                            </execution>
+                            <execution>
+                                <id>build-rule-editor-ui</id>
+                                <phase>generate-resources</phase>
+                                <goals><goal>exec</goal></goals>
+                                <configuration>
+                                    <arguments>
+                                        <argument>run</argument>
+                                        <argument>build</argument>
+                                    </arguments>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>

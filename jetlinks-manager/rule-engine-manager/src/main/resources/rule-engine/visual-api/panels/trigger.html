@@ -1,0 +1,46 @@
+<script type="text/html" data-template-name="trigger">
+    <div class="form-row"><label for="node-input-name">名称</label><input id="node-input-name" placeholder="触发器"></div>
+    <div class="form-row"><label for="node-input-behavior">重复触发</label><select id="node-input-behavior"><option value="restart">重新发送并计时</option><option value="extend">仅延长等待</option><option value="once">等待期间忽略新输入</option><option value="block">等待重置</option><option value="loop">循环发送</option></select></div>
+    <div class="form-row"><label for="node-input-op1type">首次类型</label><select id="node-input-op1type"><option value="val">模板值</option><option value="pay">首次消息</option><option value="payl">最新消息</option><option value="nul">不发送</option><option value="str">文本</option><option value="num">数字</option><option value="bool">布尔</option><option value="json">JSON</option><option value="date">时间戳</option></select></div>
+    <div class="form-row"><label for="node-input-first">立即发送</label><input id="node-input-first"></div>
+    <div class="form-row"><label for="node-input-duration">等待时间</label><input id="node-input-duration" type="number" min="1"></div>
+    <div class="form-row"><label for="node-input-units">时间单位</label><select id="node-input-units"><option value="ms">毫秒</option><option value="s">秒</option><option value="min">分钟</option><option value="hr">小时</option></select></div>
+    <div class="form-row"><label for="node-input-op2type">延后类型</label><select id="node-input-op2type"><option value="val">模板值</option><option value="pay">首次消息</option><option value="payl">最新消息</option><option value="nul">不发送</option><option value="str">文本</option><option value="num">数字</option><option value="bool">布尔</option><option value="json">JSON</option><option value="date">时间戳</option></select></div>
+    <div class="form-row"><label for="node-input-last">延后发送</label><input id="node-input-last"></div>
+    <div class="form-row"><label for="node-input-reset">重置值</label><input id="node-input-reset" placeholder="按消息值取消，可选"></div>
+    <div class="form-row"><label for="node-input-bytopic">消息分组</label><select id="node-input-bytopic"><option value="all">所有消息</option><option value="topic">按 topic 分组</option></select></div>
+    <p class="station-hint">首次消息可立即发送，等待后再发送第二条。循环模式间隔至少一秒。上游设置 reset 为 true 可以停止计时。</p>
+</script>
+<script type="text/javascript">
+    RED.nodes.registerType('trigger', {
+        paletteLabel: '触发器',
+        category: 'function', color: '#f8dfaa', inputs: 1, outputs: 1, icon: 'trigger.svg',
+        defaults: {
+            name: { value: '' },
+            behavior: { value: 'restart' },
+            op1type: { value: 'val' },
+            first: { value: '1' },
+            duration: { value: '1' },
+            units: { value: 's' },
+            op2type: { value: 'val' },
+            last: { value: '0' },
+            reset: { value: '' },
+            bytopic: { value: 'all' },
+            seconds: { value: '1' }
+        },
+        label: function () { return this.name || '触发器' },
+        oneditprepare: function () {
+            const pro = this.duration !== undefined && this.duration !== ''
+            window.visualStation.defaults(this, {first:this.op1 ?? '1', last:this.op2 ?? '0',
+                op1type:'val', op2type:'val', bytopic:'all', units:pro ? 'ms' : 's'})
+            $('#node-input-duration').val(pro ? Math.abs(Number(this.duration)) || 1 : this.seconds || 1)
+            const behavior = this.behavior || (!pro ? 'restart' : this.duration < 0 ? 'loop' :
+                Number(this.duration) === 0 ? 'block' : String(this.extend) === 'true' ? 'extend' : 'once')
+            $('#node-input-behavior').val(behavior).on('change', function () {
+                $('#node-input-duration, #node-input-units').closest('.form-row').toggle(this.value !== 'block')
+                $('#node-input-op2type, #node-input-last').closest('.form-row').toggle(!['block', 'loop'].includes(this.value))
+            }).trigger('change')
+        }
+    })
+</script>
+<script type="text/html" data-help-name="trigger"><p>首次消息可立即发送，等待后再发送第二条。循环模式间隔至少一秒。上游设置 reset 为 true 可以停止计时。</p></script>

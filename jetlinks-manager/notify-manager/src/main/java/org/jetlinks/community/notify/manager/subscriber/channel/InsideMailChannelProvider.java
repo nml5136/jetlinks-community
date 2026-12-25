@@ -60,10 +60,12 @@ public class InsideMailChannelProvider implements NotifyChannelProvider, NotifyC
 
     @Override
     public Mono<Void> sendNotify(Notification notification) {
-        //设置了站内信的订阅才推送的事件总线
-        return eventBus
-            .publish(notification.createTopic(), notification)
-            .then();
+        return sendNotifyWithCount(notification).then();
+    }
+
+    /** 返回事件总线匹配的订阅者数量。站内信是否入库需另行核对。 */
+    public Mono<Long> sendNotifyWithCount(Notification notification) {
+        return eventBus.publish(notification.createTopic(), notification);
     }
 
     @Override

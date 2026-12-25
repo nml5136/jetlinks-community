@@ -1,0 +1,22 @@
+{
+  "flows": [
+    { "id": "temperature", "type": "tab", "label": "电机温度演练", "disabled": true },
+    {
+      "id": "sensor", "type": "device-property", "z": "temperature", "source": "motor",
+      "name": "电机温度", "x": 140, "y": 150, "wires": [["window"]]
+    },
+    {
+      "id": "window", "type": "threshold-window", "z": "temperature",
+      "high": "80", "low": "75", "count": "2", "gap": "5",
+      "name": "连续两次达标", "x": 370, "y": 150, "wires": [["hot"], ["cool"]]
+    },
+    {
+      "id": "hot", "type": "visual-trace", "z": "temperature", "name": "温升记录",
+      "x": 600, "y": 100, "wires": []
+    },
+    {
+      "id": "cool", "type": "visual-trace", "z": "temperature", "name": "恢复记录",
+      "x": 600, "y": 200, "wires": []
+    }
+  ]
+}

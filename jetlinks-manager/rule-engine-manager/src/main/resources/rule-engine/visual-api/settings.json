@@ -1,0 +1,44 @@
+{
+  "httpNodeRoot": "/",
+  "version": "3.0.2",
+  "paletteCategories": ["devices", "alarms", "common", "function", "network", "queues", "storage", "advanced"],
+  "context": {
+    "default": "memory",
+    "stores": [
+      "memory"
+    ]
+  },
+  "flowEncryptionType": "system",
+  "tlsConfigDisableLocalFiles": false,
+  "editorTheme": {
+    "projects": {
+      "enabled": false
+    },
+    "languages": [
+      "zh-CN"
+    ],
+    "tours": false,
+    "userMenu": false,
+    "palette": {
+      "catalogues": []
+    },
+    "menu": {
+      "menu-item-import-library": false,
+      "menu-item-export-library": false
+    },
+    "deployButton": {
+      "type": "simple",
+      "label": "保存草稿",
+      "icon": "red/images/deploy-save-o.svg"
+    }
+  },
+  "externalModules": {
+    "palette": {
+      "allowInstall": false,
+      "allowUpload": false
+    }
+  },
+  "diagnostics": {
+    "ui": false
+  }
+}

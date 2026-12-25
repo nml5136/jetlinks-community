@@ -18,6 +18,9 @@ package org.jetlinks.community.rule.engine.messaging;
 import org.jetlinks.community.gateway.external.Message;
 import org.jetlinks.community.gateway.external.SubscribeRequest;
 import org.jetlinks.community.gateway.external.SubscriptionProvider;
+import org.jetlinks.community.rule.engine.visual.VisualRunRegistry;
+import org.jetlinks.community.rule.engine.visual.VisualDiagnostics;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.jetlinks.core.event.EventBus;
 import org.jetlinks.core.event.Subscription;
 import org.springframework.stereotype.Component;
@@ -28,6 +31,13 @@ import reactor.core.publisher.Flux;
 public class RuleEngineSubscriptionProvider implements SubscriptionProvider {
 
     private final EventBus eventBus;
+
+    private VisualDiagnostics visual;
+
+    @Autowired(required = false)
+    public void setVisualDiagnostics(VisualDiagnostics visual) {
+        this.visual = visual;
+    }
 
     public RuleEngineSubscriptionProvider(EventBus eventBus) {
         this.eventBus = eventBus;
@@ -50,12 +60,17 @@ public class RuleEngineSubscriptionProvider implements SubscriptionProvider {
 
     @Override
     public Flux<Message> subscribe(SubscribeRequest request) {
-        String subscriber=request.getId();
+        if (VisualRunRegistry.isManagedTopic(request.getTopic())) {
+            return visual == null ? Flux.empty() : visual.subscribe(request);
+        }
+        String subscriber = request.getId();
 
         org.jetlinks.core.event.Subscription subscription = org.jetlinks.core.event.Subscription.of(subscriber,request.getTopic(), org.jetlinks.core.event.Subscription.Feature.local, Subscription.Feature.broker);
 
         return eventBus
             .subscribe(subscription)
+            // Visual results have a separate, permission-checked and redacted diagnostics API.
+            .filter(msg -> !VisualRunRegistry.isManagedTopic(msg.getTopic()))
             .map(msg -> Message.success(request.getId(), msg.getTopic(), msg.decode()));
     }
 }

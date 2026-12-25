@@ -1,0 +1,38 @@
+<script type="text/html" data-template-name="websocket in">
+    <div class="form-row"><label for="node-input-name">名称</label><input id="node-input-name" placeholder="接收 WebSocket"></div>
+    <div class="form-row"><label for="node-input-mode">连接模式</label><select id="node-input-mode">
+        <option value="server">本机监听</option><option value="client">远程客户端</option>
+    </select></div>
+    <div class="form-row"><label for="node-input-server">监听配置</label><input id="node-input-server"></div>
+    <div class="form-row"><label for="node-input-client">客户端配置</label><input id="node-input-client"></div>
+    <div class="form-row"><label for="node-input-datatype">接收格式</label><select id="node-input-datatype"><option value="auto">自动识别数值和布尔值</option><option value="text">UTF-8 文本</option><option value="json">JSON</option><option value="base64">二进制转 Base64</option><option value="hex">二进制转十六进制</option></select></div>
+    <p class="station-hint">接收客户端或监听会话的消息。连接配置开启整条消息时，按 JSON 解析。</p>
+</script>
+<script type="text/javascript">
+    RED.nodes.registerType('websocket in', {
+        paletteLabel: '接收 WebSocket',
+        category: 'network', color: '#c2dce5', inputs: 0, outputs: 1, icon: 'white-globe.svg',
+        defaults: {
+            name: { value: '' },
+            mode: { value: 'server', required: true },
+            server: { type: 'websocket-listener', value: '', required: false },
+            client: { type: 'websocket-client', value: '', required: false },
+            datatype: { value: 'auto' }
+        },
+        label: function () { return this.name || '接收 WebSocket' },
+        oneditprepare: function () {
+            window.visualStation.defaults(this, { datatype: 'auto' })
+            window.visualStation.transport(this)
+            const mode = $('#node-input-mode')
+            const display = () => {
+                for (const kind of ['client', 'server']) $('#node-input-' + kind).closest('.form-row').toggle(mode.val() === kind)
+            }
+            mode.on('change', display)
+            display()
+        },
+        oneditsave: function () {
+            $('#node-input-' + ($('#node-input-mode').val() === 'client' ? 'server' : 'client')).val('')
+        }
+    })
+</script>
+<script type="text/html" data-help-name="websocket in"><p>接收客户端或监听会话的消息。连接配置开启整条消息时，按 JSON 解析。</p></script>

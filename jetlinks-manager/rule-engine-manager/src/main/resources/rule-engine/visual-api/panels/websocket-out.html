@@ -1,0 +1,40 @@
+<script type="text/html" data-template-name="websocket out">
+    <div class="form-row"><label for="node-input-name">名称</label><input id="node-input-name" placeholder="发送 WebSocket"></div>
+    <div class="form-row"><label for="node-input-mode">连接模式</label><select id="node-input-mode">
+        <option value="server">本机监听</option><option value="client">远程客户端</option>
+    </select></div>
+    <div class="form-row"><label for="node-input-server">监听配置</label><input id="node-input-server"></div>
+    <div class="form-row"><label for="node-input-client">客户端配置</label><input id="node-input-client"></div>
+    <div class="form-row"><label for="node-input-send">发送内容</label><select id="node-input-send"><option value="value">当前值 value</option><option value="payload">消息体 payload</option><option value="message">全部可用字段</option><option value="template">自定义模板</option></select></div>
+    <div class="form-row"><label for="node-input-body">内容模板</label><textarea id="node-input-body" rows="3" style="width:70%;font-family:monospace" placeholder="{{value}}"></textarea></div>
+    <p class="station-hint">服务端仅回复原会话，客户端单次发送后关闭。连接配置开启整条消息时，发送全部可用字段。</p>
+</script>
+<script type="text/javascript">
+    RED.nodes.registerType('websocket out', {
+        paletteLabel: '发送 WebSocket',
+        category: 'network', color: '#c2dce5', inputs: 1, outputs: 0, icon: 'white-globe.svg',
+        defaults: {
+            name: { value: '' },
+            mode: { value: 'server', required: true },
+            server: { type: 'websocket-listener', value: '', required: false },
+            client: { type: 'websocket-client', value: '', required: false },
+            send: { value: 'value' },
+            body: { value: '' }
+        },
+        label: function () { return this.name || '发送 WebSocket' },
+        oneditprepare: function () {
+            window.visualStation.defaults(this, { send: 'value' })
+            window.visualStation.transport(this)
+            const mode = $('#node-input-mode')
+            const display = () => {
+                for (const kind of ['client', 'server']) $('#node-input-' + kind).closest('.form-row').toggle(mode.val() === kind)
+            }
+            mode.on('change', display)
+            display()
+        },
+        oneditsave: function () {
+            $('#node-input-' + ($('#node-input-mode').val() === 'client' ? 'server' : 'client')).val('')
+        }
+    })
+</script>
+<script type="text/html" data-help-name="websocket out"><p>服务端仅回复原会话，客户端单次发送后关闭。连接配置开启整条消息时，发送全部可用字段。</p></script>

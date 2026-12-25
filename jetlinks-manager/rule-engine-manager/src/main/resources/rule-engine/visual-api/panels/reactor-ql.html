@@ -1,0 +1,23 @@
+<script type="text/html" data-template-name="reactor-ql">
+    <div class="form-row"><label for="node-input-name">名称</label><input id="node-input-name" placeholder="数据过滤"></div>
+    <div class="form-row"><label for="node-input-sql">ReactorQL</label><textarea rows="4" id="node-input-sql" spellcheck="false" style="width:70%;font-family:monospace" ></textarea></div>
+    <div class="form-row"><label for="node-input-documentation">说明</label><textarea rows="4" id="node-input-documentation" spellcheck="false" style="width:70%;font-family:monospace" ></textarea></div>
+    <p class="station-hint">从当前消息 this 选择、计算和过滤字段。例 SELECT value * 1.8 + 32 AS value FROM this WHERE value &gt;= 0 AND quality = 'GOOD'。外部表查询请使用数据库节点。</p>
+</script>
+<script type="text/javascript">
+    RED.nodes.registerType('reactor-ql', {
+        paletteLabel: '数据过滤',
+        category: 'function', color: '#f7e7c8', inputs: 1, outputs: 1, icon: 'db.svg',
+        defaults: {
+            name: { value: '' },
+            sql: { value: 'select * from this', required: true },
+            documentation: { value: '' }
+        },
+        label: function () { return this.name || '数据过滤' },
+        oneditprepare: function () { this._code = window.visualStation.code('sql', 'sql', this.sql || 'select * from this') },
+        oneditsave: function () { this._code.close(true); delete this._code },
+        oneditcancel: function () { this._code?.close(false); delete this._code },
+        oneditresize: function () { this._code?.resize() }
+    })
+</script>
+<script type="text/html" data-help-name="reactor-ql"><p>从当前消息 this 选择、计算和过滤字段。例 SELECT value * 1.8 + 32 AS value FROM this WHERE value &gt;= 0 AND quality = 'GOOD'。外部表查询请使用数据库节点。</p></script>

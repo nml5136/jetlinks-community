@@ -18,6 +18,8 @@ package org.jetlinks.community.rule.engine.executor;
 import lombok.AllArgsConstructor;
 import org.jetlinks.core.event.EventBus;
 import org.jetlinks.core.event.Subscription;
+import org.jetlinks.community.rule.engine.visual.VisualQuery;
+import org.jetlinks.community.rule.engine.visual.VisualRunRegistry;
 import org.jetlinks.reactor.ql.ReactorQL;
 import org.jetlinks.rule.engine.api.RuleConstants;
 import org.jetlinks.rule.engine.api.RuleData;
@@ -73,8 +75,9 @@ public class ReactorQLTaskExecutorProvider implements TaskExecutorProvider {
                 dataStream = context
                     .getInput()
                     .accept()
-                    .flatMap(ruleData -> reactorQL
-                        .start(Flux.just(RuleDataHelper.toContextMap(ruleData)))
+                    .flatMap(ruleData -> (VisualRunRegistry.isVisual(context.getJob())
+                        ? VisualQuery.project(reactorQL, RuleDataHelper.toContextMap(ruleData))
+                        : reactorQL.start(Flux.just(RuleDataHelper.toContextMap(ruleData))))
                         .map(ruleData::newData)
                         .onErrorResume(err -> {
                             context.getLogger().error(err.getMessage(), err);

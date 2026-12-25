@@ -49,6 +49,12 @@
             <artifactId>hsweb-expands-script</artifactId>
             <version>${hsweb.expands.version}</version>
         </dependency>
+        <!-- Use the same JS runtime as script-component. Visual rules supply no Java bindings. -->
+        <dependency>
+            <groupId>org.openjdk.nashorn</groupId>
+            <artifactId>nashorn-core</artifactId>
+            <version>15.6</version>
+        </dependency>
 
         <dependency>
             <groupId>org.hswebframework</groupId>
@@ -58,6 +64,11 @@
         <dependency>
             <groupId>org.jetlinks</groupId>
             <artifactId>reactor-ql</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.github.jsqlparser</groupId>
+            <artifactId>jsqlparser</artifactId>
+            <version>4.6</version>
         </dependency>
 
         <dependency>

@@ -270,7 +270,12 @@ public class DefaultAlarmHandler implements AlarmHandler {
         info.setDescription(record.getDescription());
         info.setAlarmRecordId(record.getId());
         info.setLevel(record.getLevel());
-        info.setAlarmTime(alarmInfo.getAlarmTime());
+        // 原生场景解除只携带 relieveTime。解除主题复用历史消息，不能把缺省的 0 当作事件时间。
+        Long eventTime = alarmInfo.getAlarmTime();
+        if ((eventTime == null || eventTime <= 0) && alarmInfo instanceof RelieveInfo relief) {
+            eventTime = relief.getRelieveTime();
+        }
+        info.setAlarmTime(eventTime);
         info.setTriggerDesc(record.getTriggerDesc());
         info.setAlarmConfigSource(alarmInfo.getAlarmConfigSource());
         info.setActualDesc(record.getActualDesc());

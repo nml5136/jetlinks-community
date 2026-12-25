@@ -1,0 +1,60 @@
+<script type="text/html" data-template-name="point-collect">
+    <div class="form-row"><label for="node-input-name">名称</label><input id="node-input-name" placeholder="点位采集"></div>
+    <div class="form-row"><label for="node-input-operation">采集方式</label><select id="node-input-operation"><option value="read">读取点位</option><option value="subscribe">订阅采集值</option></select></div>
+    <div class="form-row"><label for="node-input-resource">资源</label><select id="node-input-resource"></select></div>
+    <div class="form-row"><label>同时采集</label><button id="station-add-point" class="red-ui-button" type="button">加入当前点位</button>
+        <div class="station-columns" id="station-point-set"></div>
+    </div>
+    <p class="station-hint">可逐个加入同一采集器的其他点位，最多 32 个。当前选择始终参与采集，切换采集器后清空其他点位。每个点位独立输出，订阅需要通道已开启轮询。</p>
+</script>
+<script type="text/javascript">
+    RED.nodes.registerType('point-collect', {
+        paletteLabel: '点位采集',
+        category: 'devices', color: '#b7dcf5', inputs: 1, outputs: 1, icon: 'feed.svg',
+        defaults: {
+            name: { value: '' },
+            operation: { value: 'read', required: true },
+            resource: { value: '', required: true },
+            inputs: { value: 1 }, pointIds: { value: [] }
+        },
+        label: function () { return this.name || '点位采集' },
+        oneditprepare: function () {
+            const ref = this.resource || (this.channelId && this.pointIds?.length
+                ? ['@point', this.channelId, this.collectorId, this.pointIds[0]].join(':') : '')
+            window.visualStation.resource({type: this.type, resource: ref}, 'resource')
+            const input = $('#node-input-resource')
+            let parent = ref.split(':').slice(0, 3).join(':')
+            const points = this._points = new Map((this.pointIds || []).map(id => [id, id]))
+            function draw() {
+                const list = $('#station-point-set').empty()
+                for (const [id, label] of points) {
+                    $('<button type="button" class="red-ui-button">').text(label + ' ×').attr('title', '移除 ' + id)
+                        .on('click', () => { points.delete(id); draw() }).appendTo(list)
+                }
+                $('#station-add-point').prop('disabled', !input.val() || points.size >= 31)
+            }
+            input.on('change', () => {
+                if (input.val()) {
+                    const next = input.val().split(':').slice(0, 3).join(':')
+                    if (next !== parent) points.clear()
+                    parent = next
+                }
+                draw()
+            })
+            $('#station-add-point').on('click', () => {
+                const id = input.val()?.split(':')[3]
+                if (id) points.set(id, $('[data-resource="points"] option:selected').text() || id)
+                draw()
+            })
+            draw()
+        },
+        oneditcancel: function () { delete this._points },
+        oneditsave: function () {
+            const current = $('#node-input-resource').val()?.split(':')[3]
+            this.pointIds = [...this._points.keys()].filter(id => id !== current)
+            delete this._points
+            this.inputs = $('#node-input-operation').val() === 'subscribe' ? 0 : 1
+        }
+    })
+</script>
+<script type="text/html" data-help-name="point-collect"><p>选择采集通道、采集器和点位。订阅不需要上游输入，读取使用已有通道试读。</p></script>

@@ -1,0 +1,17 @@
+<script type="text/html" data-template-name="device-property">
+    <div class="form-row"><label for="node-input-name">名称</label><input id="node-input-name" placeholder="设备属性"></div>
+    <div class="form-row"><label for="node-input-source">数据来源</label><select id="node-input-source"></select></div>
+    <p class="station-hint">选择已激活产品和设备的物模型属性。下游使用 value 读取属性值，使用 quality 判断数据质量。</p>
+</script>
+<script type="text/javascript">
+    RED.nodes.registerType('device-property', {
+        paletteLabel: '设备属性',
+        category: 'devices', color: '#cbe4fa', inputs: 0, outputs: 1, icon: 'device.svg',
+        defaults: { name: { value: '' }, source: { value: '', required: true } },
+        label: function () { return this.name || '设备属性' },
+        oneditprepare: function () {
+            window.visualStation.resource(this, 'source', RED.settings.visualSources)
+        }
+    })
+</script>
+<script type="text/html" data-help-name="device-property"><p>订阅精确匹配的本地属性上报。输出包含 source、timestamp、value、quality 以及可用的 unit 和 messageId。</p></script>

@@ -1,0 +1,29 @@
+<script type="text/html" data-template-name="notify">
+    <div class="form-row"><label for="node-input-name">名称</label><input id="node-input-name" placeholder="消息通知"></div>
+    <div class="form-row"><label for="node-input-channel">通知渠道</label><select id="node-input-channel"></select></div>
+    <div class="form-row"><label for="node-input-variables">模板变量</label><textarea id="node-input-variables" rows="3" style="width:70%;font-family:monospace" placeholder="{&quot;temperature&quot;:&quot;{{value}}&quot;}"></textarea></div>
+    <p class="station-hint">模板通知可连接任意上游节点。首次告警站内信需直接连接告警触发节点。</p>
+</script>
+<script type="text/javascript">
+    RED.nodes.registerType('notify', {
+        paletteLabel: '消息通知',
+        category: 'alarms', color: '#b9e5dc', inputs: 1, outputs: 0, icon: 'envelope.svg',
+        defaults: {
+            name: { value: '' }, channel: { value: '', required: true },
+            variables: { value: '' }
+        },
+        label: function () { return this.name || '消息通知' },
+        oneditprepare: function () {
+            window.visualStation.transport(this)
+            window.visualStation.resource(this, 'channel', RED.settings.visualNotifications)
+            this._dispose = window.visualStation.parameters(this, 'variables')
+        },
+        oneditcancel: function () { this._dispose?.(); delete this._dispose },
+        oneditsave: function () {
+            this._dispose?.()
+            delete this._dispose
+            if (!$('#node-input-channel').val()?.startsWith('@t:')) $('#node-input-variables').val('')
+        }
+    })
+</script>
+<script type="text/html" data-help-name="notify"><p>模板接收上游的 value、timestamp、deviceId 等标量字段。首次告警站内信在每个异常周期只向同一接收人提交一次。送达指站内信已入库。结果未知时请先对账，切勿手动重复发送。</p></script>

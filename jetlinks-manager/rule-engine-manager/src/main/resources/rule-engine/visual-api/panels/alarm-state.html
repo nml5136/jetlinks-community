@@ -1,0 +1,18 @@
+<script type="text/html" data-template-name="alarm-state">
+    <div class="form-row"><label for="node-input-name">名称</label><input id="node-input-name" placeholder="告警状态"></div>
+    <div class="form-row"><label for="node-input-alarm">告警配置</label><select id="node-input-alarm"></select></div>
+    <div class="form-row"><label for="node-input-state">状态</label><select id="node-input-state"><option value="record">首次触发</option><option value="relieve">解除</option></select></div>
+    <p class="station-hint">只消费选定设备的状态转换，持续告警日志不会触发。</p>
+</script>
+<script type="text/javascript">
+    RED.nodes.registerType('alarm-state', {
+        paletteLabel: '告警状态',
+        category: 'alarms', color: '#cbe4fa', inputs: 0, outputs: 1, icon: 'alert.svg',
+        defaults: { name: { value: '' }, alarm: { value: '', required: true }, state: { value: 'record', required: true } },
+        label: function () { return this.name || '告警状态' },
+        oneditprepare: function () {
+            window.visualStation.resource(this, 'alarm', RED.settings.visualAlarmInputs)
+        }
+    })
+</script>
+<script type="text/html" data-help-name="alarm-state"><p>只读订阅已有告警。state 为 record 或 relieve，value 分别为 true 和 false。不能作为业务告警窗口的输入。</p></script>

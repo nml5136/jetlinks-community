@@ -1,0 +1,15 @@
+<script type="text/html" data-template-name="data-mapping">
+    <div class="form-row"><label for="node-input-name">名称</label><input id="node-input-name" placeholder="字段映射"></div>
+    <div class="form-row"><label for="node-input-field">原字段</label><select id="node-input-field"><option value="value">value</option><option value="quality">quality</option><option value="unit">unit</option><option value="state">state</option><option value="event">event</option><option value="property">property</option><option value="timestamp">timestamp</option><option value="times">times</option><option value="deviceName">deviceName</option><option value="productId">productId</option></select></div>
+    <div class="form-row"><label for="node-input-target">新字段</label><input id="node-input-target" placeholder="field_reading"></div>
+    <p class="station-hint">复制到以 field_ 开头的新字段，保留原始数据。</p>
+</script>
+<script type="text/javascript">
+    RED.nodes.registerType('data-mapping', {
+        paletteLabel: '字段映射',
+        category: 'function', color: '#f6dc93', inputs: 1, outputs: 1, icon: 'swap.svg',
+        defaults: { name: { value: '' }, field: { value: 'value', required: true }, target: { value: 'field_reading', required: true } },
+        label: function () { return this.name || '字段映射' }
+    })
+</script>
+<script type="text/html" data-help-name="data-mapping"><p>仅复制一个标量字段。名称前缀后的第一个字符须为英文字母，后续可用数字和下划线。缺值或目标已存在时停止该分支。</p></script>

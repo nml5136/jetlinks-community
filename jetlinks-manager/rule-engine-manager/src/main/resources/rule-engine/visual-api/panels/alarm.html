@@ -1,0 +1,18 @@
+<script type="text/html" data-template-name="alarm">
+    <div class="form-row"><label for="node-input-name">名称</label><input id="node-input-name" placeholder="设备告警"></div>
+    <div class="form-row"><label for="node-input-alarm">告警配置</label><select id="node-input-alarm"></select></div>
+    <div class="form-row"><label for="node-input-mode">执行动作</label><select id="node-input-mode"><option value="trigger">触发</option><option value="relieve">解除</option></select></div>
+    <p class="station-hint">第一输出接触发，第二输出接解除。两路须选用同一个告警配置。</p>
+</script>
+<script type="text/javascript">
+    RED.nodes.registerType('alarm', {
+        paletteLabel: '设备告警',
+        category: 'alarms', color: '#f8c6be', inputs: 1, outputs: 1, icon: 'alert.svg',
+        defaults: { name: { value: '' }, alarm: { value: '', required: true }, mode: { value: 'trigger', required: true } },
+        label: function () { return this.name || '设备告警' },
+        oneditprepare: function () {
+            window.visualStation.resource(this, 'alarm', RED.settings.visualAlarms)
+        }
+    })
+</script>
+<script type="text/html" data-help-name="alarm"><p>在同一持续阈值节点后成对使用。上游只允许一个已授权的属性来源。业务动作开关关闭时仅作模拟，发布和执行前复查设备与绑定。</p></script>

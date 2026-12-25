@@ -119,9 +119,9 @@ class MqttServerDeviceGateway extends AbstractDeviceGateway {
         this.registry = registry;
         this.sessionManager = sessionManager;
         this.mqttServer = mqttServer;
-        this.messageHandler = messageHandler;
+        this.messageHandler = observeDecoded(messageHandler);
         this.supportMono = customProtocol;
-        this.helper = new DeviceGatewayHelper(registry, sessionManager, messageHandler);
+        this.helper = new DeviceGatewayHelper(registry, sessionManager, this.messageHandler);
     }
 
     private void doStart() {

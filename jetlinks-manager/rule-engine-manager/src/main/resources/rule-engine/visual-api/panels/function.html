@@ -1,0 +1,68 @@
+<script type="text/html" data-template-name="function">
+    <div class="form-row"><label for="node-input-name">名称</label><input id="node-input-name" placeholder="函数"></div>
+    <div class="form-row"><label for="node-input-mode">处理方式</label><select id="node-input-mode">
+        <option value="script">JavaScript 脚本</option><option value="expression">数值表达式</option>
+    </select></div>
+    <div class="form-row station-fn-script"><label for="node-input-outputs">输出数量</label>
+        <input type="number" id="node-input-outputs" min="0" max="8" step="1" style="width:80px">
+    </div>
+    <div class="form-row station-fn-expression"><label for="node-input-target">目标字段</label><input id="node-input-target"></div>
+    <div class="form-row">
+        <label for="node-input-func">处理逻辑</label>
+        <textarea id="node-input-func" class="station-source" rows="10" maxlength="16384" spellcheck="false"></textarea>
+        <div class="station-caption station-fn-script">用 handler.onMessage 注册回调，msg.data 为当前消息。返回对象发送到下游，返回 null 跳过消息。多个输出按数组位置对应，例 [null, msg.data] 只发送到第二个出口。</div>
+        <div class="station-caption station-fn-expression">例 value * 1.8 + 32。结果可写入 value、payload 或 field_ 开头的字段。</div>
+    </div>
+</script>
+<script type="text/javascript">
+    ;(function () {
+        const example = 'handler.onMessage(function (msg) {\n    var data = msg.data;\n    return data;\n});'
+        const arithmetic = 'value * 1.8 + 32'
+        RED.nodes.registerType('function', {
+            paletteLabel: '函数', category: 'function', color: '#f8dfaa', inputs: 1, outputs: 1, icon: 'function.svg',
+            defaults: {
+                name: { value: '' }, mode: { value: '' }, func: { value: example, required: true },
+                target: { value: 'value' }, outputs: { value: 1, validate: v => /^[0-8]$/.test(String(v)) },
+                noerr: { value: 0 }, block: { value: false }
+            },
+            label: function () { return this.name || '函数' },
+            oneditprepare: function () {
+                const mode = $('#node-input-mode')
+                const outputs = $('#node-input-outputs').val(this.outputs ?? 1)
+                const code = this.func ?? example
+                let current = this.mode || (/\bhandler\s*\.\s*(onMessage|blocking)\s*\(/.test(code) ? 'script' : 'expression')
+                let count = this.outputs ?? 1
+                const values = { expression: arithmetic, script: example, [current]: code }
+                window.visualStation.defaults(this, {target: 'value'})
+                const draw = () => {
+                    const script = current === 'script'
+                    $('.station-fn-script').toggle(script)
+                    $('.station-fn-expression').toggle(!script)
+                    outputs.val(script ? count : 1)
+                }
+                draw()
+                this._code = window.visualStation.code('func', 'javascript', code)
+                mode.val(current).on('change', () => {
+                    if (mode.val() === current) return
+                    if (current === 'script') count = outputs.val()
+                    values[current] = this._code.get()
+                    current = mode.val()
+                    this._code.set(values[current])
+                    draw()
+                })
+            },
+            oneditsave: function () { this._code.close(true); this.noerr = 0; delete this._code },
+            oneditcancel: function () { this._code?.close(false); delete this._code },
+            oneditresize: function () { this._code?.resize() }
+        })
+    })()
+</script>
+<script type="text/html" data-help-name="function">
+    <p>JavaScript 脚本可以处理对象、条件和多个输出。每次启用流程或开始模拟都会创建独立作用域，脚本不能访问 Java、文件、网络或其他流程。</p>
+    <pre>handler.onMessage(function (msg) {
+    var d = msg.data;
+    return d.value &gt; 80 ? [d, null] : [null, d];
+});</pre>
+    <p>双出口脚本请将输出数量设为 2。节点计数示例为 return context.node().counter().inc(1).map(function(n) { return {value:n}; })。</p>
+    <p>数值表达式可直接填写 return msg.value * 2，固定使用一个出口。</p>
+</script>
