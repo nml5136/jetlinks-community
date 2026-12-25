@@ -96,11 +96,108 @@ public class VideoBindingServiceTest {
 
     private VideoBindingView add(String id, String channel, String alias) {
         return service.save(null, new VideoBinding(id, channel == null ? null : "nvr",
-            channel, alias, true, 0)).block();
+            channel, alias, true, 0), PullMode.continuous).block();
     }
 
     private static VideoBinding disabled(VideoBindingView row) {
         return new VideoBinding(row.deviceId(), row.parentId(), row.channelId(), row.sourceId(), false, row.version());
+    }
+
+    @Test
+    void defaultIsColdAndTwoViewersAndAManualSnapshotShareOnePull() {
+        var row = service.save(null, new VideoBinding("cam", null, null, "one", true, 0)).block();
+        assertEquals(PullMode.onDemand, row.pullMode());
+        assertEquals(PullMode.onDemand, new VideoBindingEntity().mode());
+        monitor.scan().block();
+        assertEquals("idle", service.list().single().block().state());
+        StepVerifier.create(monitor.thumbnail("cam")).expectError(BusinessException.class).verify();
+        verify(media, never()).ensure(anyString());
+        verify(media, never()).snapshot(anyString());
+        var readers = TestPublisher.<DataBuffer>create();
+        when(media.live("one")).thenReturn(readers.flux());
+        when(media.snapshot("one")).thenReturn(Mono.just(new byte[]{1}));
+        var first = monitor.live("cam").subscribe();
+        var second = monitor.live("cam").subscribe();
+        readers.assertSubscribers(2);
+        assertArrayEquals(new byte[]{1}, monitor.snapshot("cam").block());
+        verify(media, times(1)).ensure("one");
+        first.dispose();
+        monitor.scan().block();
+        verify(media, never()).stop("one");
+        second.dispose();
+        monitor.scan().block();
+        monitor.scan().block();
+        verify(media, times(1)).stop("one");
+        assertEquals("idle", service.list().single().block().state());
+        verify(devices, never()).report(any(), anyString(), anyString(), anyLong());
+    }
+
+    @Test
+    void policyChangeKeepsTheBindingVersionAndControlsStreamLifetime() {
+        var row = add("cam", "01", "one");
+        monitor.scan().block();
+        assertTrue(service.list().single().block().keepAlive());
+        assertEquals("healthy", service.list().single().block().state());
+        when(media.snapshot("one")).thenReturn(Mono.just(new byte[]{2}));
+        assertArrayEquals(new byte[]{2}, monitor.thumbnail("cam").block());
+        var next = service.setPullMode("cam", row.version(), PullMode.onDemand).block();
+        assertEquals(PullMode.onDemand, next.pullMode());
+        assertEquals(row.version(), next.version());
+        monitor.scan().block();
+        assertEquals("idle", service.list().single().block().state());
+        assertFalse(service.list().single().block().keepAlive());
+        verify(media).stop("one");
+        StepVerifier.create(service.setPullMode("cam", row.version() - 1, PullMode.continuous))
+            .expectError(BusinessException.class).verify();
+        var off = service.save("cam", disabled(row)).block();
+        assertEquals(PullMode.onDemand, off.pullMode());
+    }
+
+    @Test
+    void failedOrCancelledColdStartDoesNotKeepAStreamOrRaiseALossAlarm() {
+        service.save(null, new VideoBinding("cam", null, null, "one", true, 0)).block();
+        var pending = TestPublisher.<Boolean>create();
+        when(media.ensure("one")).thenReturn(Mono.error(new IllegalStateException()), pending.mono());
+        StepVerifier.create(monitor.snapshot("cam")).expectError(BusinessException.class).verify();
+        monitor.scan().block();
+        var viewer = monitor.live("cam").subscribe();
+        pending.assertSubscribers(1);
+        viewer.dispose();
+        pending.assertCancelled();
+        monitor.scan().block();
+        verify(media, times(2)).stop("one");
+        verify(devices, never()).report(any(), anyString(), anyString(), anyLong());
+    }
+
+    @Test
+    void snapshotStartsFromIdleAndWaitsForRegistrationWithoutRepeatedStarts() {
+        service.save(null, new VideoBinding("cam", null, null, "one", true, 0)).block();
+        when(media.ensure("one")).thenReturn(Mono.just(false));
+        when(media.registered("one")).thenReturn(Mono.just(false), Mono.just(true));
+        when(media.snapshot("one")).thenReturn(Mono.just(new byte[]{1}));
+        StepVerifier.withVirtualTime(() -> monitor.snapshot("cam"))
+            .expectSubscription().expectNoEvent(Duration.ofMillis(950))
+            .thenAwait(Duration.ofMillis(50)).expectNextMatches(bytes -> java.util.Arrays.equals(bytes, new byte[]{1})).verifyComplete();
+        verify(media).ensure("one");
+        verify(media, times(2)).registered("one");
+        monitor.scan().block();
+        verify(media).stop("one");
+    }
+
+    @Test
+    void goingIdleDoesNotClearAConfirmedLoss() {
+        var row = add("cam", null, "one");
+        when(media.ensure("one")).thenReturn(Mono.just(false));
+        monitor.scan().block();
+        monitor.scan().block();
+        service.setPullMode("cam", row.version(), PullMode.onDemand).block();
+        monitor.scan().block();
+        verify(devices).report(any(), eq("lost"), eq("videoLost"), anyLong());
+        verify(devices, never()).report(any(), anyString(), eq("videoRestored"), anyLong());
+        service.setPullMode("cam", row.version(), PullMode.continuous).block();
+        when(media.ensure("one")).thenReturn(Mono.just(true));
+        monitor.scan().block();
+        verify(devices).report(any(), eq("healthy"), eq("videoRestored"), anyLong());
     }
 
     @Test

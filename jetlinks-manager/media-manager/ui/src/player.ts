@@ -1,29 +1,9 @@
 import { live } from './api.ts'
+import { preferredMode, readHeader, type PlaybackMode } from './mp4.ts'
+export { readHeader } from './mp4.ts'
 
-// avcC stores configurationVersion followed by the profile, compatibility and level bytes.
-// Inspect only the initialization segment. Network chunks can split these fields at any byte.
-export async function readHeader(reader: ReadableStreamDefaultReader<Uint8Array>) {
-  const chunks: Uint8Array[] = []
-  let tail = new Uint8Array()
-  let total = 0
-  while (total < 1024 * 1024) {
-    const { done, value } = await reader.read()
-    if (done) break
-    chunks.push(value)
-    total += value.byteLength
-    const bytes = new Uint8Array(tail.length + value.length)
-    bytes.set(tail)
-    bytes.set(value, tail.length)
-    for (let i = 0; i <= bytes.length - 8; i++) {
-      if (bytes[i] === 0x61 && bytes[i + 1] === 0x76 && bytes[i + 2] === 0x63 &&
-          bytes[i + 3] === 0x43 && bytes[i + 4] === 1) {
-        const profile = Array.from(bytes.subarray(i + 5, i + 8), n => n.toString(16).padStart(2, '0')).join('')
-        return { mime: 'video/mp4; codecs="avc1.' + profile + '"', chunks }
-      }
-    }
-    tail = bytes.slice(-7)
-  }
-  throw new Error('没有收到 H.264 初始化数据，请检查视频源编码')
+class DecodeError extends Error {
+  constructor() { super('浏览器无法解码视频流') }
 }
 
 function waitFor(target: EventTarget, event: string, signal: AbortSignal): Promise<void> {
@@ -34,7 +14,7 @@ function waitFor(target: EventTarget, event: string, signal: AbortSignal): Promi
       target.removeEventListener('error', finish)
       signal.removeEventListener('abort', finish)
       if (e.type === event) resolve()
-      else reject(signal.reason || new Error('浏览器无法解码视频流'))
+      else reject(signal.reason || new DecodeError())
     }
     target.addEventListener(event, finish)
     target.addEventListener('error', finish)
@@ -42,28 +22,59 @@ function waitFor(target: EventTarget, event: string, signal: AbortSignal): Promi
   })
 }
 
-// A preview owns exactly one HTTP reader. Read the next chunk only after MSE has
-// accepted the current one, and discard old frames even when playback is paused.
+// A failed decoder gets at most one full fallback. Never retry auth, transport or cancellation errors.
 export async function play(video: HTMLVideoElement, id: string, signal: AbortSignal) {
   if (!('MediaSource' in window)) throw new Error('浏览器不支持 MSE 视频预览')
-  const response = await live(id, signal)
-  if (!response.body) throw new Error('视频流为空')
-  const reader = response.body.getReader()
-  const media = new MediaSource()
-  const localUrl = URL.createObjectURL(media)
-  try {
-    const { mime, chunks } = await readHeader(reader)
+  let mode: PlaybackMode = 'native'
+  for (;;) {
     signal.throwIfAborted()
-    if (!MediaSource.isTypeSupported(mime)) throw new Error('浏览器不支持当前 H.264 编码')
+    try {
+      mode = await attempt(video, id, signal, mode)
+    } catch (error) {
+      if (signal.aborted || mode === 'h264' || !(error instanceof DecodeError)) throw error
+      mode = 'h264'
+    }
+  }
+}
+
+async function attempt(video: HTMLVideoElement, id: string, parent: AbortSignal,
+                       mode: PlaybackMode): Promise<PlaybackMode> {
+  const session = new AbortController()
+  const signal = session.signal
+  const abort = () => session.abort(parent.reason)
+  const decodeError = () => session.abort(new DecodeError())
+  parent.addEventListener('abort', abort, { once: true })
+  let reader: ReadableStreamDefaultReader<Uint8Array> | undefined
+  let localUrl: string | undefined
+  let startup: number | undefined
+  try {
+    const response = await live(id, signal, mode)
+    if (!response.body) throw new Error('视频流为空')
+    reader = response.body.getReader()
+    const header = await readHeader(reader)
+    signal.throwIfAborted()
+    const desired = preferredMode(header, mime => MediaSource.isTypeSupported(mime))
+    if (desired !== 'native') {
+      if (mode === 'h264') throw new Error('此浏览器不支持当前视频或音频编码')
+      return mode === 'audio' ? 'h264' : desired
+    }
+
+    const media = new MediaSource()
+    localUrl = URL.createObjectURL(media)
+    video.addEventListener('error', decodeError)
     video.src = localUrl
     await waitFor(media, 'sourceopen', signal)
-    const buffer = media.addSourceBuffer(mime)
+    // Some browsers advertise HEVC but cannot initialise the hardware decoder.
+    startup = window.setTimeout(() => {
+      if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) decodeError()
+    }, 6500)
+    const buffer = media.addSourceBuffer(header.mime)
     const append = async (data: Uint8Array) => {
       signal.throwIfAborted()
       buffer.appendBuffer(data)
       await waitFor(buffer, 'updateend', signal)
     }
-    for (const chunk of chunks) await append(chunk)
+    for (const chunk of header.chunks) await append(chunk)
     while (true) {
       const { done, value } = await reader.read()
       if (done) throw new Error('视频流已中断，请重试')
@@ -77,13 +88,23 @@ export async function play(video: HTMLVideoElement, id: string, signal: AbortSig
         await waitFor(buffer, 'updateend', signal)
       }
     }
+  } catch (error) {
+    if (signal.aborted) throw signal.reason
+    if (error instanceof DOMException && error.name === 'NotSupportedError') throw new DecodeError()
+    throw error
   } finally {
-    void reader.cancel().catch(() => {})
-    if (video.src === localUrl) {
-      video.pause()
-      video.removeAttribute('src')
-      video.load()
+    clearTimeout(startup)
+    parent.removeEventListener('abort', abort)
+    video.removeEventListener('error', decodeError)
+    session.abort()
+    void reader?.cancel().catch(() => {})
+    if (localUrl) {
+      if (video.src === localUrl) {
+        video.pause()
+        video.removeAttribute('src')
+        video.load()
+      }
+      URL.revokeObjectURL(localUrl)
     }
-    URL.revokeObjectURL(localUrl)
   }
 }

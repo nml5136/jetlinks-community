@@ -112,6 +112,19 @@ class ZlmGatewayTest {
     }
 
     @Test
+    void pollingColdStartDoesNotStartASecondProxyOrInvite() {
+        media.attach(alias, "rtsp://localhost/one", null).block();
+        assertFalse(media.registered(alias).block());
+        assertEquals(List.of("getMediaList"), operations);
+        assertTrue(media.ensure(alias).block());
+        assertTrue(media.registered(alias).block());
+        assertEquals(1, count("addStreamProxy"));
+        media.attach(alias, null, session).block();
+        assertFalse(media.registered(alias).block());
+        assertEquals(0, invites.get());
+    }
+
+    @Test
     void opensRtpOnceThenChecksRegistrationBeforeReusingTheSession() {
         media.attach(alias, null, session).block();
         assertFalse(media.ensure(alias).block());

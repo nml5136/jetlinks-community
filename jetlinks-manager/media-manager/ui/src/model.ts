@@ -1,3 +1,11 @@
+export const pullModes = { onDemand: '按需拉流', continuous: '持续拉流' } as const
+export type PullMode = keyof typeof pullModes
+export const pullModeOptions = Object.entries(pullModes).map(([value, label]) => ({ value, label }))
+export const pullModeHints = {
+  onDemand: '预览或截图时启动，无人使用时释放。',
+  continuous: '即使无人观看也保持拉流，持续检测视频信号。',
+}
+
 export interface Binding {
   deviceId: string
   parentId: string | null
@@ -5,6 +13,7 @@ export interface Binding {
   sourceId: string
   enabled: boolean
   version: number
+  pullMode?: PullMode
 }
 
 export const states = {
@@ -16,6 +25,8 @@ export const states = {
 } as const
 
 export interface Camera extends Binding {
+  keepAlive?: boolean
+  deviceName?: string | null
   state: Exclude<keyof typeof states, 'disabled'>
   detail: string | null
   checkedAt: number
@@ -25,6 +36,15 @@ export const models = { camera: '直连摄像机', nvr: '录像机（NVR）', ch
 export type Model = keyof typeof models
 
 export const stateOf = (camera: Camera) => camera.enabled ? camera.state : 'disabled'
+export const canRequestStream = (camera: Camera) => camera.enabled && (camera.state === 'healthy' || camera.state === 'idle')
+
+export const cameraName = (camera: Camera) => camera.deviceName?.trim() || camera.deviceId
+
+export function filterCameras(cameras: Camera[], keyword: string) {
+  const text = keyword.trim().toLowerCase()
+  return text ? cameras.filter(row => [row.deviceName, row.deviceId, row.channelId, row.sourceId, row.parentId]
+    .some(value => value?.toLowerCase().includes(text))) : cameras
+}
 
 // The list also contains runtime health fields. Never echo these in a write.
 export function bindingOf(item: Binding): Binding {

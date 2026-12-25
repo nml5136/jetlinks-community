@@ -26,6 +26,8 @@ import org.springframework.util.StringUtils;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.regex.Pattern;
 
@@ -43,6 +45,19 @@ public class NativeVideoProvisioner implements VideoProvisioner {
     private final LocalDeviceProductService products;
     private final DeviceRegistry registry;
     private final TransactionalOperator transactions;
+
+    @Override
+    public Mono<Map<String, String>> deviceNames(List<String> deviceIds) {
+        if (deviceIds.isEmpty()) {
+            return Mono.just(Map.of());
+        }
+        return devices.createQuery()
+            .select(DeviceInstanceEntity::getId, DeviceInstanceEntity::getName)
+            .in(DeviceInstanceEntity::getId, deviceIds)
+            .fetch()
+            .filter(device -> StringUtils.hasText(device.getName()))
+            .collectMap(DeviceInstanceEntity::getId, DeviceInstanceEntity::getName);
+    }
 
     @Override
     public Mono<Void> verifyDevice(String gatewayId, String deviceId, boolean nvr) {

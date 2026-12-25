@@ -2,11 +2,17 @@ package org.jetlinks.community.media.provision;
 
 import reactor.core.publisher.Mono;
 
+import java.util.List;
+import java.util.Map;
+
 /**
  * 由站端装配的原生设备管理能力。调用方负责接入网关、设备和产品授权，保留调用者上下文。
  * ID 均为 JetLinks ID，不接受协议通道号代替设备 ID。成功时正常完成，冲突或校验失败时返回业务异常。
  */
 public interface VideoProvisioner {
+
+    /** 按已授权的视频绑定批量读取当前设备名称。已删除的设备不返回名称。 */
+    Mono<Map<String, String>> deviceNames(List<String> deviceIds);
 
     /** 核对已激活设备、已发布产品和接入网关。nvr 为 true 时必须是网关设备，否则必须是直连设备。 */
     Mono<Void> verifyDevice(String gatewayId, String deviceId, boolean nvr);

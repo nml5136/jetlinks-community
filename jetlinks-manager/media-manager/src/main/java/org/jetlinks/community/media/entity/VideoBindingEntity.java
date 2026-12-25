@@ -4,6 +4,7 @@ import lombok.Getter;
 import lombok.Setter;
 import org.hswebframework.web.api.crud.entity.GenericEntity;
 import org.jetlinks.community.media.VideoBinding;
+import org.jetlinks.community.media.PullMode;
 
 import javax.persistence.Column;
 import javax.persistence.Index;
@@ -31,6 +32,14 @@ public class VideoBindingEntity extends GenericEntity<String> {
 
     @Column(nullable = false)
     private Boolean enabled;
+
+    // Nullable for existing databases. An unset policy always means on-demand.
+    @Column(length = 16)
+    private String pullMode;
+
+    public PullMode mode() {
+        return pullMode == null ? PullMode.onDemand : PullMode.valueOf(pullMode);
+    }
 
     @Column(nullable = false)
     private Long revision;

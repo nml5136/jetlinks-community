@@ -55,7 +55,7 @@ onBeforeUnmount(stop)
   <a-modal visible centered width="min(960px, 94vw)" :title="'实时预览 · ' + item.deviceId" @cancel="emit('close')">
     <div class="screen">
       <video ref="video" muted autoplay playsinline controls :aria-label="item.deviceId + ' 实时画面'"
-             @playing="playing" @waiting="buffering" @error="fail('视频解码失败，请检查 H.264 编码')" />
+             @playing="playing" @waiting="buffering" />
       <a-spin v-if="waiting" class="waiting" tip="正在连接视频源" />
     </div>
     <a-alert v-if="error" show-icon type="error" :message="error" />

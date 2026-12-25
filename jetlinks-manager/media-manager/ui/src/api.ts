@@ -1,5 +1,6 @@
+import type { PlaybackMode } from './mp4.ts'
 import type { GatewayConfig } from './gatewayConfig.ts'
-import { bindingOf, type Binding, type Camera, type Gateway, type Model } from './model.ts'
+import { bindingOf, type Binding, type Camera, type Gateway, type Model, type PullMode } from './model.ts'
 
 const base = '/media/bindings'
 const path = (deviceId: string) => base + '/' + encodeURIComponent(deviceId)
@@ -33,9 +34,10 @@ async function json<T>(url: string, signal: AbortSignal, method?: string, data?:
 
 interface Permission { id: string; actions: string[] }
 export async function permissions(signal: AbortSignal) {
-  const me = await json<{ permissions: Permission[] }>('/authorize/me', signal)
+  const me = await json<{ user?: { id: string }; permissions: Permission[] }>('/authorize/me', signal)
   const actions = (id: string) => new Set(me.permissions.filter(p => p.id === id || p.id === '*').flatMap(p => p.actions))
   return {
+    userId: me.user?.id ?? '',
     bindings: actions('video-binding'), gateways: actions('device-gateway'),
     instances: actions('device-instance'), products: actions('device-product'),
   }
@@ -48,15 +50,24 @@ const camera = (row: Row): Camera => ({ parentId: null, channelId: null, detail:
 export const list = async (signal: AbortSignal) => (await json<Row[]>(base, signal)).map(camera)
 export const sources = (signal: AbortSignal) => json<string[]>('/media/sources', signal)
 export const save = (data: Binding, create: boolean, signal: AbortSignal) => create
-  ? json<Row>(base, signal, 'POST', bindingOf(data)).then(camera)
+  ? json<Row>(base, signal, 'POST', { ...bindingOf(data), pullMode: data.pullMode }).then(camera)
   : json<Row>(path(data.deviceId), signal, 'PUT', bindingOf(data)).then(camera)
+export const setPullMode = (item: Binding, mode: PullMode, signal: AbortSignal) =>
+  json<Row>(path(item.deviceId) + '/pull-mode?version=' + item.version + '&mode=' + mode, signal, 'PUT').then(camera)
 export const remove = (item: Binding, signal: AbortSignal) =>
   json<void>(path(item.deviceId) + '?version=' + item.version, signal, 'DELETE')
-export const live = (id: string, signal: AbortSignal) => request(path(id) + '/live.mp4', signal, 'video/mp4')
+export const live = (id: string, signal: AbortSignal, mode: PlaybackMode = 'native') =>
+  request(path(id) + '/live.mp4' + (mode === 'native' ? '' : '?transcode=' + mode), signal, 'video/mp4')
+
+export async function snapshotBlob(id: string, signal: AbortSignal, existingOnly = false) {
+  const response = await request(path(id) + '/snapshot.jpg' + (existingOnly ? '?existingOnly=true' : ''), signal, 'image/jpeg')
+  return response.blob()
+}
 
 export async function snapshot(id: string, signal: AbortSignal) {
-  const response = await request(path(id) + '/snapshot.jpg', signal, 'image/jpeg')
-  download(await response.blob(), id + '-' + Date.now() + '.jpg')
+  const blob = await snapshotBlob(id, signal)
+  download(blob, id + '-' + Date.now() + '.jpg')
+  return blob
 }
 
 export async function model(kind: Model, signal: AbortSignal) {

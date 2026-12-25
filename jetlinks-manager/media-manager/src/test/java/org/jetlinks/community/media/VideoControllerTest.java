@@ -7,6 +7,7 @@ import org.hswebframework.web.authorization.token.UserToken;
 import org.hswebframework.web.authorization.token.UserTokenManager;
 import org.hswebframework.web.exception.BusinessException;
 import org.jetlinks.community.media.device.VideoDeviceAdapter;
+import org.jetlinks.community.media.provision.VideoProvisioner;
 import org.jetlinks.community.media.zlm.ZlmClient;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.buffer.DefaultDataBufferFactory;
@@ -17,6 +18,8 @@ import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
 import java.time.Duration;
+import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -24,11 +27,28 @@ import static org.mockito.Mockito.*;
 class VideoControllerTest {
     private final VideoMonitor monitor = mock(VideoMonitor.class);
     private final VideoBindingService bindings = mock(VideoBindingService.class);
+    private final VideoProvisioner platform = mock(VideoProvisioner.class);
     private final UserTokenManager tokens = mock(UserTokenManager.class);
     private final ReactiveAuthenticationManager auth = mock(ReactiveAuthenticationManager.class);
     private final ObjectMapper mapper = new ObjectMapper();
     private final VideoController api = new VideoController(bindings, monitor, mock(ZlmClient.class),
-        mock(VideoDeviceAdapter.class), tokens, auth, mapper);
+        mock(VideoDeviceAdapter.class), tokens, auth, mapper, new PreviewTranscoder("ffmpeg", 1), platform);
+
+    @Test
+    void listLooksUpBoundNamesInOneBatchWithoutDroppingMissingDevicesOrChangingProbeState() {
+        var child = VideoBindingView.of(new VideoBinding("cam-1", "nvr", "01", "east", true, 2), "healthy", null, 42);
+        var direct = VideoBindingView.of(new VideoBinding("cam-2", null, null, "west", false, 3), "idle", null, 0);
+        when(bindings.list()).thenReturn(Flux.just(child, direct));
+        when(platform.deviceNames(List.of("cam-1", "cam-2"))).thenReturn(Mono.just(Map.of("cam-1", "东门")));
+        WebTestClient.bindToController(api).build().get().uri("/media/bindings").exchange().expectStatus().isOk()
+            .expectBody().jsonPath("$[0].deviceName").isEqualTo("东门")
+            .jsonPath("$[0].deviceId").isEqualTo("cam-1")
+            .jsonPath("$[0].checkedAt").isEqualTo(42)
+            .jsonPath("$[1].deviceId").isEqualTo("cam-2")
+            .jsonPath("$[1].deviceName").doesNotExist();
+        verify(platform).deviceNames(List.of("cam-1", "cam-2"));
+        verifyNoMoreInteractions(platform);
+    }
 
     @Test
     void rejectsArbitraryEndpointsAndCoercionBeforeWriting() {
@@ -45,10 +65,32 @@ class VideoControllerTest {
     }
 
     @Test
+    void modeIsConfigurableAtCreationAndSeparatelyFromTheBinding() {
+        var client = WebTestClient.bindToController(api).build();
+        var binding = new VideoBinding("cam", null, null, "north", true, 0);
+        var row = VideoBindingView.of(binding, "idle", null, 0);
+        when(bindings.save(null, binding, PullMode.onDemand)).thenReturn(Mono.just(row.withPolicy(PullMode.onDemand, false)));
+        client.post().uri("/media/bindings").contentType(MediaType.APPLICATION_JSON)
+            .bodyValue(Map.of("deviceId", "cam", "sourceId", "north", "enabled", true, "version", 0, "pullMode", "onDemand"))
+            .exchange().expectStatus().isOk().expectBody().jsonPath("$.pullMode").isEqualTo("onDemand");
+        when(bindings.setPullMode("cam", 7, PullMode.continuous)).thenReturn(Mono.just(row.withPolicy(PullMode.continuous, true)));
+        client.put().uri("/media/bindings/cam/pull-mode?version=7&mode=continuous")
+            .exchange().expectStatus().isOk().expectBody().jsonPath("$.keepAlive").isEqualTo(true);
+        assertThrows(BusinessException.class, () -> api.setPullMode("cam", 7, "arbitrary"));
+        verify(bindings).save(null, binding, PullMode.onDemand);
+        verify(bindings).setPullMode("cam", 7, PullMode.continuous);
+        verifyNoMoreInteractions(bindings);
+    }
+
+    @Test
     void unwrappedMediaEndpointsReturnBytesAndDisableCaching() {
         var client = WebTestClient.bindToController(api).build();
         byte[] jpg = {(byte) 255, (byte) 216, 1, (byte) 255, (byte) 217};
         when(monitor.snapshot("cam")).thenReturn(Mono.just(jpg));
+        when(monitor.thumbnail("cam")).thenReturn(Mono.just(jpg));
+        client.get().uri("/media/bindings/cam/snapshot.jpg?existingOnly=true").exchange().expectStatus().isOk();
+        verify(monitor).thumbnail("cam");
+        verify(monitor, never()).snapshot(anyString());
         client.get().uri("/media/bindings/cam/snapshot.jpg").exchange().expectStatus().isOk()
             .expectHeader().contentType(MediaType.IMAGE_JPEG).expectHeader().valueEquals("Cache-Control", "no-store")
             .expectBody().consumeWith(body -> assertArrayEquals(jpg, body.getResponseBody()));

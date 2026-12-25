@@ -64,7 +64,27 @@ public class VideoBindingService {
         return bindings.createQuery()
             .orderBy(SortOrder.asc(VideoBindingEntity::getId))
             .fetch()
-            .map(entity -> monitor.view(entity.binding()));
+            .map(monitor::view);
+    }
+
+    /** Changing pull policy keeps current readers and the binding revision. */
+    public Mono<VideoBindingView> setPullMode(String id, long version, PullMode mode) {
+        return VideoMonitor.cameraLock(id).lock(changes.lock(findCurrent(id, version).flatMap(row -> {
+            if (row.mode() == mode) {
+                return Mono.just(monitor.view(row));
+            }
+            return bindings.createUpdate()
+                .set(VideoBindingEntity::getPullMode, mode.name())
+                .where(VideoBindingEntity::getId, id)
+                .and(VideoBindingEntity::getRevision, version)
+                .execute()
+                .map(count -> {
+                    if (count != 1) throw conflict();
+                    row.setPullMode(mode.name());
+                    monitor.install(row);
+                    return monitor.view(row);
+                });
+        }))).cache();
     }
 
     /** Look up the mapping active at event time, including disabled intervals and deleted cameras. */
@@ -139,13 +159,17 @@ public class VideoBindingService {
     }
 
     public Mono<VideoBindingView> save(String id, VideoBinding input) {
+        return save(id, input, PullMode.onDemand);
+    }
+
+    Mono<VideoBindingView> save(String id, VideoBinding input, PullMode initialMode) {
         return Mono.defer(() -> {
             validateRequest(id, input);
             // Keep once-submitted commands under their locks through commit and installation,
             // even if the initiating HTTP connection closes.
             return VideoMonitor.cameraLock(input.deviceId()).lock(changes.lock(Mono.defer(() -> {
                 Mono<VideoBindingEntity> current = id == null
-                    ? newBinding(input.deviceId())
+                    ? newBinding(input.deviceId()).doOnNext(row -> row.setPullMode(initialMode.name()))
                     : findCurrent(id, input.version());
                 return current.flatMap(entity -> {
                     // An unavailable device or a removed source must not prevent disabling its old binding.
@@ -229,7 +253,7 @@ public class VideoBindingService {
         return commit(changed, previous, entity.getRevision()).then(Mono.defer(() -> {
             monitor.install(entity);
             Mono<Void> idle = input.enabled() ? Mono.empty() : reportIdle(previous);
-            return idle.thenReturn(monitor.view(entity.binding()));
+            return idle.thenReturn(monitor.view(entity));
         }));
     }
 

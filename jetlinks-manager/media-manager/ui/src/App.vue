@@ -1,19 +1,25 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { message } from 'ant-design-vue'
+import { message, Pagination as APagination } from 'ant-design-vue'
 import zhCN from 'ant-design-vue/es/locale/zh_CN'
 import {
   ApiOutlined, AppstoreOutlined, CameraOutlined, DownloadOutlined, DownOutlined, HddOutlined,
-  PlayCircleOutlined, PlusOutlined, ReloadOutlined, SearchOutlined, VideoCameraOutlined,
+  PlayCircleOutlined, PlusOutlined, ReloadOutlined, SearchOutlined, UnorderedListOutlined, VideoCameraOutlined,
 } from '@ant-design/icons-vue'
 import * as api from './api'
-import { cameraGroups, managed, models, stateOf, states, type Binding, type Camera, type Model } from './model'
+import {
+  cameraGroups, cameraName, canRequestStream, filterCameras, managed, models, pullModes, pullModeHints,
+  pullModeOptions, stateOf, states, type Binding, type Camera, type Model, type PullMode,
+} from './model'
+import ChannelThumbnail from './ChannelThumbnail.vue'
+import { createThumbnailCache } from './thumbnails'
 import BindingEditor from './BindingEditor.vue'
 import GatewayPanel from './GatewayPanel.vue'
 import Preview from './Preview.vue'
 
 const cameras = ref<Camera[]>([])
 const rights = ref({
+  userId: '',
   bindings: new Set<string>(), gateways: new Set<string>(), instances: new Set<string>(), products: new Set<string>(),
 })
 const has = (actions: Set<string>, action: string) => actions.has('*') || actions.has(action)
@@ -22,16 +28,48 @@ const gatewayPanel = ref(false)
 const groups = computed(() => cameraGroups(cameras.value))
 const group = ref<string | null>() // undefined selects all cameras, null selects direct cameras
 const search = ref('')
+const layoutKey = 'jetlinks.media.channelLayout'
+const layout = ref<'list' | 'cards'>('list')
+try {
+  if (localStorage.getItem(layoutKey) === 'cards') layout.value = 'cards'
+} catch { /* Use the default layout when browser storage is unavailable. */ }
+watch(layout, value => {
+  try { localStorage.setItem(layoutKey, value) }
+  catch { /* Keep the selection for this page even if storage is read-only. */ }
+})
 const lostOnly = ref(false)
 const selected = computed(() => cameras.value.filter(item => group.value === undefined || group.value === item.parentId))
 const lost = computed(() => selected.value.filter(item => stateOf(item) === 'lost'))
+const filtered = computed(() => filterCameras(lostOnly.value ? lost.value : selected.value, search.value))
+const rowsPanel = ref<HTMLElement>()
+const page = ref(1)
+const pageSize = ref(12)
 const visible = computed(() => {
-  const text = search.value.trim().toLowerCase()
-  const scope = lostOnly.value ? lost.value : selected.value
-  return text ? scope.filter(row => [row.deviceId, row.channelId, row.sourceId, row.parentId]
-    .some(value => value?.toLowerCase().includes(text))) : scope
+  const start = (page.value - 1) * pageSize.value
+  return filtered.value.slice(start, start + pageSize.value)
 })
+const pageTotal = (total: number, range: number[]) => `第 ${range[0]}–${range[1]} 条，共 ${total} 条`
+
+function changePage(next: number, size: number) {
+  page.value = size === pageSize.value ? next : 1
+  pageSize.value = size
+}
+
+watch([group, search, lostOnly], () => { page.value = 1 })
+watch(() => filtered.value.length, count => {
+  page.value = Math.min(page.value, Math.max(1, Math.ceil(count / pageSize.value)))
+})
+watch([group, search, lostOnly, page, pageSize, layout], () => {
+  if (rowsPanel.value) rowsPanel.value.scrollTop = 0
+}, { flush: 'post' })
+
 const refreshed = ref('')
+const thumbnails = createThumbnailCache({ refreshFailed: () => message.warning('获取截图失败，请稍后重试') })
+watch([cameras, visible, layout, () => allowed('query') && allowed('snapshot'), () => rights.value.userId],
+  ([rows, items, mode, authorized, userId]) => {
+    if (authorized && refreshed.value) thumbnails.sync(rows, mode === 'cards' ? items : [], userId)
+    else thumbnails.clear()
+  })
 const loading = ref(false)
 const error = ref('')
 const saving = ref(false)
@@ -71,6 +109,10 @@ async function refresh(auto = false) {
     if (!auto) {
       const actions = await api.permissions(signal)
       if (signal.aborted) return
+      if (actions.userId !== rights.value.userId) {
+        refreshed.value = ''
+        cameras.value = []
+      }
       rights.value = actions
       if (!allowed('query')) throw new Error('没有查询视频绑定的权限')
     }
@@ -79,7 +121,7 @@ async function refresh(auto = false) {
     cameras.value = data
     const active = preview.value
     if (active && (!allowed('play') || !data.some(row => row.deviceId === active.deviceId &&
-        row.version === active.version && stateOf(row) === 'healthy'))) {
+        row.version === active.version && canRequestStream(row)))) {
       preview.value = undefined
       message.warning('视频状态或权限已变更，预览已关闭')
     }
@@ -106,10 +148,11 @@ onBeforeUnmount(() => {
   window.clearInterval(timer)
   cancelRead()
   lifecycle.abort()
+  thumbnails.clear()
 })
 
 // Cancel stale polls before a write. The editor retains the version it opened with.
-async function change(item: Binding, operation: 'create' | 'update' | 'remove') {
+async function change(item: Binding, operation: 'create' | 'update' | 'remove' | PullMode) {
   if (saving.value) return
   cancelRead()
   saving.value = true
@@ -119,14 +162,18 @@ async function change(item: Binding, operation: 'create' | 'update' | 'remove') 
       cameras.value = cameras.value.filter(row => row.deviceId !== item.deviceId)
       message.success({ key: 'binding', content: '已解除视频绑定' })
     } else {
-      const saved = await api.save(item, operation === 'create', lifecycle.signal)
+      const saved = operation === 'create' || operation === 'update'
+        ? await api.save(item, operation === 'create', lifecycle.signal)
+        : await api.setPullMode(item, operation, lifecycle.signal)
+      // Save responses contain probe state only. Keep the current title until the next list refresh.
+      saved.deviceName ??= cameras.value.find(row => row.deviceId === saved.deviceId)?.deviceName
       cameras.value = cameras.value.filter(row => row.deviceId !== saved.deviceId).concat(saved)
         .sort((a, b) => a.deviceId.localeCompare(b.deviceId))
       if (editor.value) {
         select(saved.parentId)
         editor.value = undefined
       }
-      message.success({ key: 'binding', content: saved.enabled ? '已保存，正在检测视频源' : '已保存，拉流已停用' })
+      message.success({ key: 'binding', content: saved.enabled ? '已保存' : '已保存，通道已停用' })
     }
   } catch (e) {
     if (!lifecycle.signal.aborted) message.error(reason(e))
@@ -146,8 +193,11 @@ async function template(kind: Model) {
 async function snapshot(item: Camera) {
   if (!allowed('snapshot') || taking.value) return
   taking.value = true
-  try { await api.snapshot(item.deviceId, lifecycle.signal) }
-  catch (e) { if (!lifecycle.signal.aborted) message.error(reason(e)) }
+  const userId = rights.value.userId
+  try {
+    const blob = await api.snapshot(item.deviceId, lifecycle.signal)
+    if (userId === rights.value.userId && allowed('snapshot')) thumbnails.remember(item, blob)
+  } catch (e) { if (!lifecycle.signal.aborted) message.error(reason(e)) }
   finally { taking.value = false }
 }
 </script>
@@ -206,7 +256,7 @@ async function snapshot(item: Camera) {
         <main>
           <div class="filters">
             <div class="filter-search">
-              <a-input v-model:value="search" allow-clear placeholder="搜索设备、通道或视频源" aria-label="搜索设备、通道或视频源">
+              <a-input v-model:value="search" allow-clear placeholder="搜索设备名称、ID、通道或视频源" aria-label="搜索设备名称、ID、通道或视频源">
                 <template #prefix><SearchOutlined /></template>
               </a-input>
             </div>
@@ -214,36 +264,52 @@ async function snapshot(item: Camera) {
                       :aria-pressed="lostOnly" @click="lostOnly = !lostOnly">
               {{ lostOnly ? '显示全部' : '仅看失联' }}<span v-if="!lostOnly">（{{ lost.length }}）</span>
             </a-button>
+            <a-radio-group v-model:value="layout" class="view-switch" aria-label="通道布局" button-style="solid">
+              <a-radio-button value="list"><UnorderedListOutlined /> 列表</a-radio-button>
+              <a-radio-button value="cards"><AppstoreOutlined /> 卡片</a-radio-button>
+            </a-radio-group>
           </div>
-          <div class="rows" :aria-busy="loading">
+          <div ref="rowsPanel" class="rows" :class="{ cards: layout === 'cards' && visible.length }" :aria-busy="loading">
             <a-empty v-if="!visible.length" description="没有匹配的摄像机">
               <a-button @click="select(group)">清空筛选</a-button>
             </a-empty>
-            <article v-for="row in visible" :key="row.deviceId + ':' + row.version" :aria-label="row.deviceId">
+            <article v-for="row in visible" :key="row.deviceId + ':' + row.version" :aria-label="cameraName(row)">
+              <ChannelThumbnail v-if="layout === 'cards'" :image="thumbnails.imageFor(row.deviceId)"
+                                :name="cameraName(row)" :available="canRequestStream(row)"
+                                :loading="thumbnails.loading(row.deviceId)" @capture="thumbnails.capture(row)"
+                                :can-snapshot="allowed('snapshot')" :can-play="allowed('play') && !saving"
+                                @preview="preview = row" />
               <div class="camera">
-                <span class="camera-icon"><VideoCameraOutlined /></span>
+                <span v-if="layout === 'list'" class="camera-icon"><VideoCameraOutlined /></span>
                 <div>
-                  <h3>{{ row.deviceId }}</h3>
+                  <h3 :title="row.deviceId">{{ cameraName(row) }}</h3>
                   <span class="muted">{{ row.parentId ? 'NVR · ' + row.parentId + '　通道 ' + row.channelId : '直连摄像机' }}</span>
+                  <div v-if="row.pullMode" class="pull-mode" :title="pullModeHints[row.pullMode]">
+                    <span class="muted">拉流策略</span>
+                    <a-select v-if="allowed('save')" size="small" :aria-label="cameraName(row) + ' 拉流策略'"
+                              :value="row.pullMode" :options="pullModeOptions" :disabled="saving || loading"
+                              @change="change(row, $event)" />
+                    <span v-else>{{ pullModes[row.pullMode] }}</span>
+                  </div>
                 </div>
               </div>
               <div class="source">
                 <span class="muted">{{ managed(row) ? '网关自动同步' : 'RTSP 视频源' }}</span>
-                <div>{{ row.sourceId }}</div>
+                <div :title="row.sourceId">{{ row.sourceId }}</div>
               </div>
               <div class="status">
                 <a-badge :status="states[stateOf(row)].status" :text="states[stateOf(row)].label" />
-                <span v-if="row.enabled" class="muted">{{ time(row.checkedAt) }}</span>
+                <span v-if="row.enabled && row.state !== 'idle'" class="muted">{{ time(row.checkedAt) }}</span>
                 <small v-if="row.enabled && row.detail" :class="{ warning: row.state === 'lost' }">{{ row.detail }}</small>
               </div>
-              <div class="actions">
-                <a-button v-if="allowed('play')" aria-label="预览" :disabled="stateOf(row) !== 'healthy' || saving" @click="preview = row">
+              <div v-if="allowed('play') || allowed('snapshot') || allowed('save') || allowed('delete')" class="actions">
+                <a-button v-if="allowed('play')" aria-label="预览" :disabled="!canRequestStream(row) || saving" @click="preview = row">
                   <template #icon><PlayCircleOutlined /></template>预览
                 </a-button>
-                <a-button v-if="allowed('snapshot')" title="下载截图" aria-label="下载截图" :disabled="stateOf(row) !== 'healthy' || taking || saving"
+                <a-button v-if="allowed('snapshot')" title="下载截图" aria-label="下载截图" :disabled="!canRequestStream(row) || taking || saving"
                           @click="snapshot(row)"><template #icon><CameraOutlined /></template></a-button>
                 <a-button v-if="allowed('save') && !managed(row)" type="link" :disabled="saving" @click="editor = { item: row }">编辑</a-button>
-                <a-popconfirm v-if="allowed('save')" :title="row.enabled ? '停用该摄像机的持续拉流？' : '启用该摄像机的持续拉流？'"
+                <a-popconfirm v-if="allowed('save')" :title="row.enabled ? '停用该视频通道并停止取流？' : '按当前拉流策略启用该视频通道？'"
                               @confirm="change({ ...row, enabled: !row.enabled }, 'update')">
                   <a-button type="link" :disabled="saving">{{ row.enabled ? '停用' : '启用' }}</a-button>
                 </a-popconfirm>
@@ -253,6 +319,10 @@ async function snapshot(item: Camera) {
               </div>
             </article>
           </div>
+          <a-pagination v-if="filtered.length" class="channel-pagination" aria-label="视频通道分页"
+                        :current="page" :page-size="pageSize" :total="filtered.length" :show-total="pageTotal"
+                        :page-size-options="['12', '24', '48', '96']" show-size-changer show-less-items responsive
+                        @change="changePage" />
         </main>
       </div>
     </div>

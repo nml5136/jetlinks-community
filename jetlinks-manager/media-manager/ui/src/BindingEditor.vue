@@ -2,12 +2,12 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ReloadOutlined } from '@ant-design/icons-vue'
 import { sources } from './api'
-import { bindingOf, validateBinding, type Binding } from './model'
+import { bindingOf, validateBinding, pullModeHints, pullModeOptions, type Binding } from './model'
 
 const props = defineProps<{ item?: Binding; parentId?: string | null; saving: boolean }>()
 const emit = defineEmits<{ (e: 'save', data: Binding): void; (e: 'close'): void }>()
 const draft = ref<Binding>(props.item ? bindingOf(props.item) : {
-  deviceId: '', sourceId: '', parentId: props.parentId || null, channelId: null, enabled: true, version: 0,
+  deviceId: '', sourceId: '', parentId: props.parentId || null, channelId: null, enabled: true, version: 0, pullMode: 'onDemand',
 })
 const child = ref(!!draft.value.parentId)
 const sourceIds = ref<string[]>([])
@@ -34,6 +34,7 @@ async function reload() {
 function submit() {
   if (loading.value || props.saving || loadError.value) return
   const data = bindingOf(draft.value)
+  if (!props.item) data.pullMode = draft.value.pullMode
   if (!child.value) data.parentId = data.channelId = null
   error.value = validateBinding(data, child.value, sourceIds.value) || ''
   if (!error.value) emit('save', data)
@@ -76,8 +77,13 @@ onBeforeUnmount(() => load.abort())
           </a-button>
         </div>
       </a-form-item>
-      <a-form-item label="启用持续拉流" name="enabled">
-        <a-switch v-model:checked="draft.enabled" aria-label="启用持续拉流" />
+      <a-form-item v-if="!item" label="拉流策略" :extra="pullModeHints[draft.pullMode || 'onDemand']">
+        <a-radio-group v-model:value="draft.pullMode" aria-label="拉流策略">
+          <a-radio-button v-for="mode in pullModeOptions" :key="mode.value" :value="mode.value">{{ mode.label }}</a-radio-button>
+        </a-radio-group>
+      </a-form-item>
+      <a-form-item label="启用通道" name="enabled">
+        <a-switch v-model:checked="draft.enabled" aria-label="启用通道" />
       </a-form-item>
     </a-form>
     <a-alert v-if="loadError || error" type="error" show-icon :message="loadError || error" />

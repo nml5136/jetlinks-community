@@ -8,6 +8,7 @@ import org.jetlinks.community.lock.ReactiveLockHolder;
 import org.jetlinks.community.media.device.VideoDeviceAdapter;
 import org.jetlinks.community.media.entity.VideoBindingEntity;
 import org.jetlinks.community.media.zlm.ZlmClient;
+import org.reactivestreams.Publisher;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.core.io.buffer.DataBuffer;
@@ -23,6 +24,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Function;
 
 /**
  * One station owns the proxies for its aliases. A complete scan finishes before the next scan starts.
@@ -39,6 +42,7 @@ public class VideoMonitor implements SmartLifecycle {
     private final int lostAfter;
     private final Map<String, Camera> cameras = new ConcurrentHashMap<>();
     private final Set<String> retiring = ConcurrentHashMap.newKeySet();
+    private final Set<String> started = ConcurrentHashMap.newKeySet();
     private volatile Disposable subscription;
 
     public VideoMonitor(VideoDeviceAdapter devices, ZlmClient media,
@@ -66,11 +70,12 @@ public class VideoMonitor implements SmartLifecycle {
         VideoBinding binding = entity.binding();
         var old = cameras.get(binding.deviceId());
         if (old != null && old.binding.equals(binding)) {
+            old.mode = entity.mode();
             return;
         }
         remove(binding.deviceId());
         if (enabled && binding.enabled()) {
-            cameras.put(binding.deviceId(), new Camera(binding, entity.getSignal(), entity.getSignalTime()));
+            cameras.put(binding.deviceId(), new Camera(binding, entity.mode(), entity.getSignal(), entity.getSignalTime()));
         }
     }
 
@@ -78,17 +83,19 @@ public class VideoMonitor implements SmartLifecycle {
         var old = cameras.remove(id);
         if (old != null) {
             old.retired.tryEmitEmpty();
-            retiring.add(old.binding.sourceId());
+            if (started.contains(old.binding.sourceId())) retiring.add(old.binding.sourceId());
         }
     }
 
-    VideoBindingView view(VideoBinding binding) {
+    VideoBindingView view(VideoBindingEntity entity) {
+        VideoBinding binding = entity.binding();
         var current = cameras.get(binding.deviceId());
         if (current != null && current.binding.equals(binding)) {
-            return current.view;
+            return current.view.withPolicy(current.mode, current.keepAlive());
         }
         return VideoBindingView.of(binding, binding.enabled() ? "unknown" : "idle",
-            !enabled ? "本站未启用视频监测" : binding.enabled() ? "等待加载" : null, 0);
+            !enabled ? "本站未启用视频监测" : binding.enabled() ? "等待加载" : null, 0)
+            .withPolicy(entity.mode(), false);
     }
 
     @Override
@@ -139,12 +146,16 @@ public class VideoMonitor implements SmartLifecycle {
     private Mono<Void> releaseUnused() {
         return Flux.fromIterable(Set.copyOf(retiring))
             .flatMap(source -> {
-                if ((!media.sources().contains(source) && !media.managed(source))
-                    || cameras.values().stream().anyMatch(camera -> source.equals(camera.binding.sourceId()))) {
+                if (!media.sources().contains(source) && !media.managed(source)) {
+                    started.remove(source);
                     retiring.remove(source);
                     return Mono.empty();
                 }
-                return media.stop(source)
+                if (cameras.values().stream().anyMatch(camera -> source.equals(camera.binding.sourceId()))) {
+                    retiring.remove(source);
+                    return Mono.empty();
+                }
+                return stopSource(source)
                     .doOnSuccess(ignored -> retiring.remove(source))
                     .onErrorResume(error -> {
                         log.warn("回收视频代理失败，将重试 ({})", error.getClass().getSimpleName());
@@ -153,44 +164,128 @@ public class VideoMonitor implements SmartLifecycle {
             }, 4).then();
     }
 
-    private Mono<Camera> playable(String deviceId) {
+    private Mono<Void> stopSource(String source) {
+        return media.stop(source).doOnSuccess(ignored -> started.remove(source));
+    }
+
+    private Mono<Camera> resolve(String deviceId) {
         return Mono.defer(() -> {
             Camera camera = cameras.get(deviceId);
-            if (camera == null || !"healthy".equals(camera.view.state())) {
-                return Mono.error(new BusinessException("摄像头未启用或视频信号尚未就绪", 409));
+            if (camera == null) {
+                return Mono.error(new BusinessException("摄像头未启用或绑定已变更，请刷新后重试", 409));
             }
             return devices.validate(camera.binding).thenReturn(camera);
         });
     }
 
+    // The reference covers startup as well as consumption, including cancellation and transcode fallback.
+    private <T> Flux<T> read(String id, boolean existingOnly, Function<String, Publisher<T>> consume) {
+        return resolve(id).flatMapMany(camera -> Flux.defer(() -> {
+            if (existingOnly && !camera.keepAlive()) {
+                return Flux.error(new BusinessException("当前没有常驻视频流", 409));
+            }
+            camera.readers.incrementAndGet();
+            return camera.ready(existingOnly)
+                .thenMany(Flux.defer(() -> Flux.from(consume.apply(camera.binding.sourceId()))))
+                .takeUntilOther(camera.retired.asMono())
+                .doFinally(signal -> camera.readers.decrementAndGet());
+        }));
+    }
+
     Flux<DataBuffer> live(String deviceId) {
-        return playable(deviceId).flatMapMany(camera -> media.live(camera.binding.sourceId())
-            .takeUntilOther(camera.retired.asMono()))
+        return read(deviceId, false, media::live)
             .doOnDiscard(DataBuffer.class, DataBufferUtils::release);
     }
 
     Mono<byte[]> snapshot(String deviceId) {
-        return playable(deviceId).flatMap(camera -> media.snapshot(camera.binding.sourceId())
-            .takeUntilOther(camera.retired.asMono()))
+        return snapshot(deviceId, false);
+    }
+
+    Mono<byte[]> thumbnail(String deviceId) {
+        return snapshot(deviceId, true);
+    }
+
+    private Mono<byte[]> snapshot(String deviceId, boolean existingOnly) {
+        return read(deviceId, existingOnly, media::snapshot).singleOrEmpty()
             .switchIfEmpty(Mono.error(() -> new BusinessException("摄像头绑定已变更", 409)));
     }
 
     private final class Camera {
         private final VideoBinding binding;
+        private final AtomicInteger readers = new AtomicInteger();
+        private final ReactiveLock pullLock;
+        private volatile PullMode mode;
         private volatile Sinks.Empty<Void> retired = Sinks.empty();
         private volatile VideoBindingView view;
         private String confirmed;
         private long signalTime;
         private int misses;
         private String published;
-        private boolean inactive;
+        private volatile boolean inactive;
         private Signal pending;
 
-        private Camera(VideoBinding binding, String confirmed, long signalTime) {
+        private Camera(VideoBinding binding, PullMode mode, String confirmed, long signalTime) {
             this.binding = binding;
+            this.mode = mode;
+            this.pullLock = ReactiveLockHolder.getLock("media:pull:" + binding.sourceId());
             this.confirmed = confirmed;
             this.signalTime = signalTime;
-            view = VideoBindingView.of(binding, "unknown", "等待首次检测", 0);
+            view = keepAlive() ? VideoBindingView.of(binding, "unknown", "等待首次检测", 0)
+                               : VideoBindingView.of(binding, "idle", null, 0);
+        }
+
+        private boolean keepAlive() {
+            return mode == PullMode.continuous;
+        }
+
+        private boolean needed() {
+            return keepAlive() || readers.get() != 0;
+        }
+
+        private Mono<Boolean> ensure() {
+            started.add(binding.sourceId());
+            return media.ensure(binding.sourceId());
+        }
+
+        private Mono<Void> ready(boolean existingOnly) {
+            return pullLock.lock(Mono.defer(() -> {
+                if (cameras.get(binding.deviceId()) != this || inactive) {
+                    return Mono.error(new BusinessException("摄像头绑定已变更或已停用", 409));
+                }
+                boolean ready = "healthy".equals(view.state()) && started.contains(binding.sourceId());
+                if (existingOnly && (!ready || !keepAlive())) {
+                    return Mono.error(new BusinessException("当前没有常驻视频流", 409));
+                }
+                if (ready) return Mono.empty();
+                // GB28181 may acknowledge the INVITE before the first fMP4 key frame is registered.
+                return ensure()
+                    .flatMap(registered -> registered ? Mono.just(true) : Mono.defer(() -> media.registered(binding.sourceId()))
+                        .delaySubscription(Duration.ofMillis(500))
+                        .filter(Boolean::booleanValue)
+                        .repeatWhenEmpty(retry -> retry.take(15)))
+                    .timeout(Duration.ofSeconds(14))
+                    .switchIfEmpty(Mono.error(new BusinessException("视频流尚未就绪，请稍后重试", 409)))
+                    .onErrorMap(error -> !(error instanceof BusinessException),
+                        error -> new BusinessException("拉流失败，请检查摄像头和媒体服务", 502))
+                    .doOnNext(ignore -> view = VideoBindingView.of(binding, "healthy", null, System.currentTimeMillis()))
+                    .then();
+            }));
+        }
+
+        private Mono<Void> probe() {
+            return pullLock.lock(Mono.defer(() -> {
+                if (cameras.get(binding.deviceId()) != this) return Mono.empty();
+                if (needed()) return ensure();
+                Mono<Void> stop = started.contains(binding.sourceId()) ? stopSource(binding.sourceId()) : Mono.empty();
+                return stop.then(Mono.fromRunnable(() -> {
+                    misses = 0;
+                    if (!"idle".equals(view.state())) {
+                        view = VideoBindingView.of(binding, "idle", null, System.currentTimeMillis());
+                    }
+                })).then(Mono.<Boolean>empty());
+            })).onErrorResume(error -> unavailable("媒体服务不可用，请检查节点和授权").then(Mono.empty()))
+              .flatMap(this::observe)
+              .then(Mono.defer(() -> "idle".equals(view.state()) ? publish("idle") : Mono.empty()));
         }
 
         private Mono<Void> check() {
@@ -220,17 +315,14 @@ public class VideoMonitor implements SmartLifecycle {
                         }
                         retired.tryEmitEmpty();
                         published = null;
-                        return media.stop(binding.sourceId()).doOnSuccess(ignored -> inactive = true);
+                        Mono<Void> stop = started.contains(binding.sourceId()) ? stopSource(binding.sourceId()) : Mono.empty();
+                        return stop.doOnSuccess(ignored -> inactive = true);
                     }
-                    if (published == null) {
+                    if (inactive) {
                         retired = Sinks.empty();
                     }
                     inactive = false;
-                    return media.ensure(binding.sourceId())
-                        .onErrorResume(error -> {
-                            // A failed control-plane request is not evidence of a camera fault.
-                            return unavailable("媒体服务不可用，请检查节点和授权").then(Mono.empty());
-                        }).flatMap(this::observe);
+                    return probe();
                 });
         }
 
@@ -272,7 +364,7 @@ public class VideoMonitor implements SmartLifecycle {
             if (next.equals(published) && pending == null) {
                 return Mono.empty();
             }
-            boolean transition = !"unknown".equals(next) && !next.equals(confirmed);
+            boolean transition = ("healthy".equals(next) || "lost".equals(next)) && !next.equals(confirmed);
             if (pending == null || !pending.state().equals(next)) {
                 String event = null;
                 if (transition && "lost".equals(next)) {

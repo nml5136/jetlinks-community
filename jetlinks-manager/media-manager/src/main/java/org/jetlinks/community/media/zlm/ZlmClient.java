@@ -228,6 +228,14 @@ public class ZlmClient {
         }));
     }
 
+    /** Poll a pending cold start without creating another proxy or issuing another INVITE. */
+    public Mono<Boolean> registered(String sourceId) {
+        return serialized(sourceId, () -> target(sourceId).flatMap(target -> {
+            Route route = target.route();
+            return target.server().online(target.stream(), route == null ? sources.get(sourceId) : route.location);
+        }));
+    }
+
     private Mono<Boolean> online(String stream, String location) {
         MultiValueMap<String, String> form = streamForm(stream);
         form.set("schema", "fmp4");

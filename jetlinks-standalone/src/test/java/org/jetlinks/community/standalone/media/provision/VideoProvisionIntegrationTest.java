@@ -252,6 +252,9 @@ class VideoProvisionIntegrationTest {
             assertParent(autoId, "NVR-01");
             assertParent("existing-camera", "NVR-01");
             assertEquals("东门", devices.findById(autoId).block(WAIT).getName());
+            assertEquals(Map.of(autoId, "东门", "existing-camera", "已有设备"),
+                provisioner.deviceNames(List.of(autoId, "existing-camera", "missing")).block(WAIT));
+            assertEquals(Map.of(), provisioner.deviceNames(List.of()).block(WAIT));
             var child = assertInstanceOf(ChildrenDeviceSession.class, sessions.getSession(autoId).block(WAIT));
             assertEquals("NVR-01", child.getParent().getDeviceId());
             controller.sync(saved.getId()).block(WAIT);

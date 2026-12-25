@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.ObjectReader;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.hswebframework.web.authorization.ReactiveAuthenticationManager;
 import org.hswebframework.web.authorization.annotation.Authorize;
@@ -15,6 +16,7 @@ import org.hswebframework.web.authorization.annotation.SaveAction;
 import org.hswebframework.web.authorization.token.UserTokenManager;
 import org.hswebframework.web.exception.BusinessException;
 import org.jetlinks.community.media.device.VideoDeviceAdapter;
+import org.jetlinks.community.media.provision.VideoProvisioner;
 import org.jetlinks.community.media.zlm.ZlmClient;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
@@ -38,19 +40,24 @@ public class VideoController {
     private final VideoMonitor monitor;
     private final ZlmClient media;
     private final VideoDeviceAdapter devices;
+    private final VideoProvisioner platform;
     private final UserTokenManager tokens;
     private final ReactiveAuthenticationManager authorizations;
+    private final PreviewTranscoder preview;
     private final ObjectReader reader;
 
     public VideoController(VideoBindingService bindings, VideoMonitor monitor, ZlmClient media,
                            VideoDeviceAdapter devices, UserTokenManager tokens,
-                           ReactiveAuthenticationManager authorizations, ObjectMapper mapper) {
+                           ReactiveAuthenticationManager authorizations, ObjectMapper mapper,
+                           PreviewTranscoder preview, VideoProvisioner platform) {
         this.bindings = bindings;
         this.monitor = monitor;
         this.media = media;
         this.devices = devices;
+        this.platform = platform;
         this.tokens = tokens;
         this.authorizations = authorizations;
+        this.preview = preview;
         this.reader = mapper.readerFor(VideoBinding.class)
             .without(DeserializationFeature.ACCEPT_FLOAT_AS_INT)
             .with(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
@@ -60,7 +67,10 @@ public class VideoController {
     @GetMapping("/bindings")
     @QueryAction
     public Flux<VideoBindingView> list() {
-        return bindings.list();
+        return bindings.list().buffer(200).concatMap(rows -> platform
+            .deviceNames(rows.stream().map(VideoBindingView::deviceId).toList())
+            .flatMapMany(names -> Flux.fromIterable(rows)
+                .map(row -> row.withDeviceName(names.get(row.deviceId())))));
     }
 
     @GetMapping("/bindings/{deviceId}/at")
@@ -85,7 +95,27 @@ public class VideoController {
     @PostMapping("/bindings")
     @SaveAction
     public Mono<VideoBindingView> create(@RequestBody Mono<JsonNode> body) {
-        return body.map(this::parse).flatMap(input -> bindings.save(null, input));
+        return body.flatMap(input -> {
+            if (!input.has("pullMode")) return bindings.save(null, parse(input));
+            ObjectNode fields = input.deepCopy();
+            String mode = fields.remove("pullMode").asText();
+            return bindings.save(null, parse(fields), parseMode(mode));
+        });
+    }
+
+    @PutMapping("/bindings/{deviceId}/pull-mode")
+    @SaveAction
+    public Mono<VideoBindingView> setPullMode(@PathVariable String deviceId, @RequestParam long version,
+                                               @RequestParam String mode) {
+        return bindings.setPullMode(deviceId, version, parseMode(mode));
+    }
+
+    private static PullMode parseMode(String mode) {
+        try {
+            return PullMode.valueOf(mode);
+        } catch (IllegalArgumentException e) {
+            throw new BusinessException("请选择有效的拉流策略", 400);
+        }
     }
 
     @PutMapping("/bindings/{deviceId}")
@@ -124,7 +154,8 @@ public class VideoController {
         }
         response.getHeaders().setCacheControl(CacheControl.noStore());
         response.getHeaders().setContentType(MediaType.valueOf("video/mp4"));
-        return response.writeAndFlushWith(monitor.live(deviceId)
+        String mode = request.getQueryParams().getFirst("transcode");
+        return response.writeAndFlushWith(preview.preview(monitor.live(deviceId), mode)
             .takeUntilOther(revoked(token))
             .map(Mono::just));
     }
@@ -145,8 +176,9 @@ public class VideoController {
 
     @GetMapping("/bindings/{deviceId}/snapshot.jpg")
     @ResourceAction(id = "snapshot", name = "视频截图")
-    public Mono<Void> snapshot(@PathVariable String deviceId, ServerHttpResponse response) {
-        return monitor.snapshot(deviceId)
+    public Mono<Void> snapshot(@PathVariable String deviceId, @RequestParam(defaultValue = "false") boolean existingOnly,
+                               ServerHttpResponse response) {
+        return (existingOnly ? monitor.thumbnail(deviceId) : monitor.snapshot(deviceId))
             .onErrorMap(IllegalStateException.class, error -> new BusinessException("截图失败，请检查媒体服务和 FFmpeg", 502))
             .flatMap(bytes -> {
                 response.getHeaders().setContentType(MediaType.IMAGE_JPEG);
