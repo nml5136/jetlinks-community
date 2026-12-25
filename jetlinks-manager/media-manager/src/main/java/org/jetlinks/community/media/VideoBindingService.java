@@ -67,7 +67,7 @@ public class VideoBindingService {
             .map(monitor::view);
     }
 
-    /** Changing pull policy keeps current readers and the binding revision. */
+    /** Changing pull policy must not retire readers or invalidate a calibrated analysis plan. */
     public Mono<VideoBindingView> setPullMode(String id, long version, PullMode mode) {
         return VideoMonitor.cameraLock(id).lock(changes.lock(findCurrent(id, version).flatMap(row -> {
             if (row.mode() == mode) {

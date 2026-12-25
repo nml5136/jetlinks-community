@@ -46,7 +46,7 @@ public class VideoDeviceAdapter {
     public VideoDeviceAdapter(DeviceRegistry registry, DecodedClientMessageHandler handler, ObjectMapper mapper) {
         this.registry = registry;
         this.handler = handler;
-        for (String type : Set.of("nvr", "child", "camera")) {
+        for (String type : Set.of("nvr", "child", "camera", "analytics")) {
             try (var input = new ClassPathResource("media-models/" + type + ".json").getInputStream()) {
                 templates.put(type, mapper.readTree(input));
             } catch (IOException e) {
@@ -82,6 +82,10 @@ public class VideoDeviceAdapter {
     }
 
     private Mono<DeviceOperator> resolveSender(VideoBinding binding) {
+        return resolveSender(binding, false, false);
+    }
+
+    private Mono<DeviceOperator> resolveSender(VideoBinding binding, boolean analysis, boolean meter) {
         String parent = binding.parentId();
         boolean child = parent != null;
         if (!StringUtils.hasText(binding.deviceId()) || !StringUtils.hasText(binding.sourceId())
@@ -97,7 +101,19 @@ public class VideoDeviceAdapter {
             .switchIfEmpty(Mono.error(() -> new BusinessException("摄像头与平台登记的父设备不匹配", 409)))
             .flatMap(camera -> camera.getMetadata()
                 .switchIfEmpty(Mono.error(() -> new BusinessException("摄像头物模型不可用", 400)))
-                .doOnNext(VideoDeviceAdapter::checkModel)
+                .doOnNext(metadata -> {
+                    checkModel(metadata);
+                    if (analysis) {
+                        var event = metadata.getEventOrNull("aiVideoEvent");
+                        if (event == null || !(event.getType() instanceof ObjectType)) {
+                            throw new BusinessException("请在摄像头产品物模型中添加 aiVideoEvent 对象事件并发布", 400);
+                        }
+                        if (meter && (metadata.getPropertyOrNull("aiMeterValue") == null
+                            || metadata.getPropertyOrNull("aiMeterQuality") == null)) {
+                            throw new BusinessException("请补充 aiMeterValue 和 aiMeterQuality 属性并发布", 400);
+                        }
+                    }
+                })
                 .then(child ? device(parent, "gateway") : Mono.just(camera)));
     }
 
@@ -164,6 +180,54 @@ public class VideoDeviceAdapter {
             EventMessage signal = new EventMessage().deviceId(binding.deviceId()).timestamp(timestamp)
                 .messageId(messageId(key + ":" + event)).event(event).data(data);
             return sent.then(send(sender, binding, signal, receivedAt, sourceMessageId, quality));
+        });
+    }
+
+    public Mono<Void> validateAnalysis(VideoBinding binding, boolean meter) {
+        return resolveSender(binding, true, meter).then();
+    }
+
+    /** Keep the camera identity, child envelope and ignoreSession semantics of video signal changes. */
+    public Mono<Void> reportAnalysis(VideoBinding binding, Map<String, Object> data) {
+        if (!binding.enabled() || !Boolean.FALSE.equals(data.get("test"))
+            || !binding.deviceId().equals(data.get("deviceId"))
+            || !(data.get("viewVersion") instanceof Number version) || version.longValue() != binding.version()
+            || !(data.get("eventId") instanceof String id) || !StringUtils.hasText(id)
+            || !(data.get("occurredAt") instanceof Number time) || time.longValue() <= 0
+            || !Set.of("open", "recover", "count", "reading", "jump", "quality_unreadable")
+                   .contains(Objects.toString(data.get("phase"), ""))) {
+            return Mono.error(new BusinessException("分析结果与视频绑定不符", 409));
+        }
+        String quality = Objects.toString(data.get("quality"), "GOOD");
+        boolean reading = "reading".equals(data.get("phase"));
+        boolean valid = "GOOD".equals(quality) && data.get("value") instanceof Number value
+            && Double.isFinite(value.doubleValue());
+        if (reading && "GOOD".equals(quality) && !valid) {
+            return Mono.error(new BusinessException("仪表读数无效", 400));
+        }
+        return resolveSender(binding, true, reading).flatMap(sender -> {
+            long received = System.currentTimeMillis();
+            long ts = time.longValue();
+            Map<String, Object> payload = new HashMap<>(data);
+            if (!valid) {
+                payload.remove("value");
+            }
+            EventMessage event = new EventMessage().deviceId(binding.deviceId()).timestamp(ts)
+                .messageId(messageId(id)).event("aiVideoEvent").data(payload);
+            Mono<Void> sent = send(sender, binding, event, received, id, quality);
+            if (!reading) {
+                return sent;
+            }
+            Map<String, Object> props = new HashMap<>();
+            props.put("aiMeterQuality", quality);
+            if (valid) {
+                props.put("aiMeterValue", payload.get("value"));
+            }
+            ReportPropertyMessage property = ReportPropertyMessage.create()
+                .deviceId(binding.deviceId()).timestamp(ts).messageId(messageId(id + ":properties"))
+                .properties(props).propertyStates(valid ? Map.of("aiMeterValue", quality, "aiMeterQuality", "GOOD")
+                    : Map.of("aiMeterQuality", "GOOD"));
+            return send(sender, binding, property, received, id, quality).then(sent);
         });
     }
 

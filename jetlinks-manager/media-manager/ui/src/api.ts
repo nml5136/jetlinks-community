@@ -7,7 +7,7 @@ const path = (deviceId: string) => base + '/' + encodeURIComponent(deviceId)
 const tokenKey = 'X-Access-Token'
 
 // Both the API and media bytes come from the same station. Never put a platform token in a player URL.
-async function request(url: string, signal: AbortSignal, accept = 'application/json', method = 'GET', data?: object) {
+export async function request(url: string, signal: AbortSignal, accept = 'application/json', method = 'GET', data?: object) {
   const token = localStorage.getItem(tokenKey)
   if (!token) throw new Error('请登录 JetLinks 后重新打开页面')
   const response = await fetch(url, {
@@ -23,7 +23,7 @@ async function request(url: string, signal: AbortSignal, accept = 'application/j
   throw new Error(failure?.message || (response.ok ? '服务返回了错误的数据格式' : '请求失败（' + response.status + '）'))
 }
 
-async function json<T>(url: string, signal: AbortSignal, method?: string, data?: object): Promise<T> {
+export async function json<T>(url: string, signal: AbortSignal, method?: string, data?: object): Promise<T> {
   const response = await request(url, signal, 'application/json', method, data)
   const text = await response.text()
   if (!text && (method === 'DELETE' || method === 'POST' && !data)) return undefined as T

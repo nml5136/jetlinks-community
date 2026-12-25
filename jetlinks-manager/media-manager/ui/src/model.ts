@@ -1,9 +1,10 @@
-export const pullModes = { onDemand: '按需拉流', continuous: '持续拉流' } as const
+export const pullModes = { onDemand: '按需拉流', continuous: '持续拉流', hybrid: '混合模式' } as const
 export type PullMode = keyof typeof pullModes
 export const pullModeOptions = Object.entries(pullModes).map(([value, label]) => ({ value, label }))
 export const pullModeHints = {
-  onDemand: '预览或截图时启动，无人使用时释放。',
+  onDemand: '预览、截图或分析任务用流时启动，无人使用时释放。',
   continuous: '即使无人观看也保持拉流，持续检测视频信号。',
+  hybrid: '有正式 AI 分析任务时保持拉流，其他时间按需启动。',
 }
 
 export interface Binding {
@@ -32,7 +33,7 @@ export interface Camera extends Binding {
   checkedAt: number
 }
 
-export const models = { camera: '直连摄像机', nvr: '录像机（NVR）', child: 'NVR 子摄像机' }
+export const models = { camera: '直连摄像机', nvr: '录像机（NVR）', child: 'NVR 子摄像机', analytics: 'AI 分析扩展（合并到摄像机）' }
 export type Model = keyof typeof models
 
 export const stateOf = (camera: Camera) => camera.enabled ? camera.state : 'disabled'

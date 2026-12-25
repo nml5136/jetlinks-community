@@ -69,15 +69,15 @@ class VideoControllerTest {
         var client = WebTestClient.bindToController(api).build();
         var binding = new VideoBinding("cam", null, null, "north", true, 0);
         var row = VideoBindingView.of(binding, "idle", null, 0);
-        when(bindings.save(null, binding, PullMode.onDemand)).thenReturn(Mono.just(row.withPolicy(PullMode.onDemand, false)));
+        when(bindings.save(null, binding, PullMode.hybrid)).thenReturn(Mono.just(row.withPolicy(PullMode.hybrid, false)));
         client.post().uri("/media/bindings").contentType(MediaType.APPLICATION_JSON)
-            .bodyValue(Map.of("deviceId", "cam", "sourceId", "north", "enabled", true, "version", 0, "pullMode", "onDemand"))
-            .exchange().expectStatus().isOk().expectBody().jsonPath("$.pullMode").isEqualTo("onDemand");
+            .bodyValue(Map.of("deviceId", "cam", "sourceId", "north", "enabled", true, "version", 0, "pullMode", "hybrid"))
+            .exchange().expectStatus().isOk().expectBody().jsonPath("$.pullMode").isEqualTo("hybrid");
         when(bindings.setPullMode("cam", 7, PullMode.continuous)).thenReturn(Mono.just(row.withPolicy(PullMode.continuous, true)));
         client.put().uri("/media/bindings/cam/pull-mode?version=7&mode=continuous")
             .exchange().expectStatus().isOk().expectBody().jsonPath("$.keepAlive").isEqualTo(true);
         assertThrows(BusinessException.class, () -> api.setPullMode("cam", 7, "arbitrary"));
-        verify(bindings).save(null, binding, PullMode.onDemand);
+        verify(bindings).save(null, binding, PullMode.hybrid);
         verify(bindings).setPullMode("cam", 7, PullMode.continuous);
         verifyNoMoreInteractions(bindings);
     }

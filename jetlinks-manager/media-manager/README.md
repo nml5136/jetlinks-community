@@ -1,5 +1,7 @@
 # Community 2.11 · 视频接入
 
+场站 AI 视频分析的启动、选机、画区、仪表标定与规则告警配置见[分析模块使用说明](analytics/README.md)。
+
 本模块实现 AIStation V1.1 F02 的国标、ONVIF 和固定 RTSP 接入。适用于单站、单管理边界、单个拉流进程。外置 ZLMediaKit 拉流，站端负责设备校验、信号监测、预览授权、截图和物模型消息。录像机和摄像头使用 JetLinks 已发布的产品与已激活的设备。
 
 | 设备 | 产品类型 | 模板 | 绑定要求 |
@@ -72,14 +74,15 @@ npm --prefix jetlinks-manager/media-manager/ui test
 
 ### 通道拉流策略
 
-在 **视频接入 → 拉流策略** 中按通道选择，保存需要 `video-binding:save`。手动绑定和网关同步的通道均可配置。策略保存到 `media_video_binding.pull_mode`，首次升级需允许 EasyORM 添加可空的 `varchar(16)` 列。新建通道和历史空值均默认按需拉流。切换策略不改变绑定版本。
+在 **视频资源管理 → 拉流策略** 中按通道选择，保存需要 `video-binding:save`。手动绑定和网关同步的通道均可配置。策略保存到 `media_video_binding.pull_mode`，首次升级需允许 EasyORM 添加可空的 `varchar(16)` 列。新建通道和历史空值均默认按需拉流。切换策略不改变绑定版本，也不要求重新标定 AI 任务。
 
 | 策略 | 取流与释放 |
 |---|---|
-| 按需拉流（默认） | 预览、截图（含卡片首次补图）时启动。使用者共享一路源，最后一个使用者退出后在下一轮检测释放。 |
+| 按需拉流（默认） | 预览、截图（含卡片首次补图）或分析实际用流时启动。使用者共享一路源，最后一个使用者退出后在下一轮检测释放。 |
 | 持续拉流 | 启用后持续监测并维护视频流，适用于需要全天监测视频丢失的通道。 |
+| 混合模式 | 与当前绑定版本匹配的正式 AI 计划存在时保持常驻，分析重连期间仍维持取流。无计划时按需拉流。 |
 
-国标通道等待 RTP 接收和 fMP4 注册，RTSP 通道等待代理就绪，首次预览可能需要数秒。空闲不触发断流或恢复事件，也无法监测画面丢失。NVR 注册、保活、目录同步和父子关系独立于拉流策略。
+AI 试运行和正式任务通过工作进程心跳续期。无停止通知时，实际用流租期为 30 秒。国标通道等待 RTP 接收和 fMP4 注册，RTSP 通道等待代理就绪，首次预览可能需要数秒。空闲不触发断流或恢复事件，也无法监测画面丢失。NVR 注册、保活、目录同步和父子关系独立于拉流策略。
 
 ### 当前协议边界
 
@@ -122,7 +125,7 @@ media:
 - 视频可直接解码而音频为 G.711A 时，保留视频，只将音频转为 AAC-LC。AAC 可直接播放时沿用原轨道。
 - 浏览器无法直接播放视频、解码器报错或启动后一直没有可显示帧时，播放器尝试一次 H.264 兼容预览，视频宽度上限为 1280 像素，音频转为 AAC-LC。预览默认静音，可在播放器中打开声音。
 - 转码由 **JetLinks 后端所在主机或容器** 上的 FFmpeg 执行，需要具备 libx264、AAC 编码和 HEVC、G.711A 解码能力。默认从 PATH 查找 `ffmpeg`，可用 `media.preview.ffmpeg` 指定可执行文件路径。每个需要转换的观看连接占一个进程，`media.preview.max-processes` 默认限制每个站端实例同时运行 4 个进程。超过上限时可关闭其他预览后重试，原流直放不占用名额。
-- 关闭窗口、解绑、播放权限失效或上游结束时停止该观看连接的转码。监测及录像仍使用原始视频源。信号正常仅表示 ZLM 上已注册 fMP4，排查预览时还应核对浏览器解码和站端 FFmpeg。
+- 关闭窗口、解绑、播放权限失效或上游结束时停止该观看连接的转码。监测、分析及录像仍使用原始视频源。信号正常仅表示 ZLM 上已注册 fMP4，排查预览时还应核对浏览器解码和站端 FFmpeg。
 
 ## 手动 RTSP 绑定和告警规则
 
@@ -152,7 +155,7 @@ media:
 | GET /media/bindings | query | 查询设备 ID、设备名称、父子绑定、信号、拉流策略 `pullMode` 和是否按策略常驻 `keepAlive` |
 | GET /media/bindings/{deviceId}/at?timestamp=… | query | 按事件时间戳（毫秒）查询事发时绑定。无记录返回 404 |
 | POST /media/bindings | save | 新增绑定，初始 version 为 0，可选 `pullMode`，默认 `onDemand` |
-| PUT /media/bindings/{deviceId}/pull-mode?version=…&mode=… | save | 按当前绑定版本设置 `onDemand`或 `continuous` |
+| PUT /media/bindings/{deviceId}/pull-mode?version=…&mode=… | save | 按当前绑定版本设置 `onDemand`、`continuous` 或 `hybrid` |
 | PUT /media/bindings/{deviceId} | save | 使用最新 version 替换绑定或启停 |
 | DELETE /media/bindings/{deviceId}?version=… | delete | 解除映射，保留 JetLinks 设备和映射历史 |
 | GET /media/bindings/{deviceId}/live.mp4 | play | 同源 fMP4 长连接。省略 `transcode` 直放，`audio` 只转音频，`h264` 使用兼容预览 |

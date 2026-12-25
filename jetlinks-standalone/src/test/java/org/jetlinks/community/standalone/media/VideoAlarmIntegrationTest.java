@@ -1,6 +1,7 @@
 package org.jetlinks.community.standalone.media;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import io.r2dbc.spi.ConnectionFactories;
 import io.r2dbc.spi.ConnectionFactory;
 import org.hswebframework.web.crud.annotation.EnableEasyormRepository;
@@ -105,6 +106,16 @@ class VideoAlarmIntegrationTest {
     @Test
     @Timeout(40)
     void sameAlarmConfigurationKeepsIndependentCameraRecords() {
+        exercise(false);
+    }
+
+    @Test
+    @Timeout(40)
+    void analyticsKeepsIndependentAlarmsUntilTheLastPersonLeaves() {
+        exercise(true);
+    }
+
+    private void exercise(boolean analytics) {
         ThingsRegistry previous;
         try {
             previous = ThingsRegistryHolder.registry();
@@ -119,9 +130,16 @@ class VideoAlarmIntegrationTest {
             var adapter = new VideoDeviceAdapter(registry, connector, new ObjectMapper());
             var cam3 = new VideoBinding("CAM-03", "NVR-01", "03", "stream-03", true, 1);
             var cam4 = new VideoBinding("CAM-04", "NVR-01", "04", "stream-04", true, 1);
+            var cameraModel = adapter.template("child");
+            if (analytics) {
+                var extension = adapter.template("analytics");
+                for (String field : List.of("events", "properties")) {
+                    ((ArrayNode) cameraModel.get(field)).addAll((ArrayNode) extension.get(field));
+                }
+            }
             registry.register(new ProductInfo("recorder", "test", adapter.template("nvr").toString())
                         .addConfig(DeviceConfigKey.deviceType, "gateway"))
-                    .then(registry.register(new ProductInfo("camera", "test", adapter.template("child").toString())
+                    .then(registry.register(new ProductInfo("camera", "test", cameraModel.toString())
                         .addConfig(DeviceConfigKey.deviceType, "childrenDevice")))
                     .then(registry.register(DeviceInfo.builder().id("NVR-01").productId("recorder").build()))
                     .thenMany(Flux.just(cam3, cam4).concatMap(binding -> registry.register(
@@ -141,13 +159,32 @@ class VideoAlarmIntegrationTest {
                                                     handles.getRepository(), mock(AlarmConfigService.class), alarms);
             var config = new AlarmConfigEntity();
             config.setId(ALARM);
-            config.setName("视频信号丢失");
+            config.setName(analytics ? "区域入侵" : "视频信号丢失");
             config.setTargetType("device");
             config.setLevel(1);
             config.setState(AlarmState.enabled);
             config.setCreatorId("station");
             rules.handleAlarmConfig(config).block(WAIT);
 
+            if (analytics) {
+                StepVerifier.create(scene(rules, "aiVideoEvent"))
+                    .then(() -> reportAi(adapter, cam3, "open", 1, 100))
+                    .assertNext(result -> assertTrigger(result, "CAM-03"))
+                    .then(() -> reportAi(adapter, cam4, "open", 1, 110))
+                    .assertNext(result -> assertTrigger(result, "CAM-04"))
+                    .then(() -> reportAi(adapter, cam3, "open", 2, 120))
+                    .assertNext(result -> assertFalse(result.isFirstAlarm()))
+                    .then(() -> reportAi(adapter, cam3, "recover", 1, 150))
+                    .then(() -> assertRecords(records, AlarmRecordState.warning))
+                    .then(() -> reportAi(adapter, cam3, "recover", 0, 200))
+                    .assertNext(result -> assertEquals("CAM-03", result.getTargetId()))
+                    .thenCancel().verify(WAIT);
+                assertRecords(records, AlarmRecordState.normal);
+                assertSingleRecovery(handles, "CAM-03", 200L);
+                assertEquals(5, topics.size());
+                assertTrue(topics.stream().allMatch(topic -> topic.endsWith("/message/event/aiVideoEvent")));
+                return;
+            }
             StepVerifier.create(Flux.merge(scene(rules, "videoLost"), scene(rules, "videoRestored")))
                 .then(() -> adapter.report(cam3, "lost", "videoLost", 100).block(WAIT))
                 .assertNext(result -> assertTrigger(result, "CAM-03"))
@@ -179,9 +216,7 @@ class VideoAlarmIntegrationTest {
                 .thenCancel().verify(WAIT);
 
             assertRecords(records, AlarmRecordState.normal);
-            var handled = handles.createQuery().fetch().single().block(WAIT);
-            assertEquals(ALARM, handled.getAlarmId());
-            assertEquals(AlarmRecordEntity.generateId("CAM-03", "device", ALARM), handled.getAlarmRecordId());
+            assertSingleRecovery(handles, "CAM-03", 200L);
             assertEquals(List.of("/device/camera/CAM-03/message/event/videoLost",
                                  "/device/camera/CAM-04/message/event/videoLost",
                                  "/device/camera/CAM-03/message/event/videoLost",
@@ -192,6 +227,12 @@ class VideoAlarmIntegrationTest {
             ThingsRegistryHolderInitializer.init(previous);
             targets.compute("device", (type, current) -> previousTarget);
         }
+    }
+
+    private void reportAi(VideoDeviceAdapter adapter, VideoBinding camera, String phase, int count, long time) {
+        adapter.reportAnalysis(camera, Map.of("deviceId", camera.deviceId(), "viewVersion", camera.version(),
+            "algorithm", "v01-zone-intrusion", "eventId", "ai-" + time, "test", false,
+            "phase", phase, "activeCount", count, "occurredAt", time)).block(WAIT);
     }
 
     private Flux<AlarmRuleHandler.Result> scene(DefaultAlarmRuleHandler rules, String event) {
@@ -220,8 +261,28 @@ class VideoAlarmIntegrationTest {
                 .map(payload -> payload.bodyToJson(true))))
             .concatMap(row -> {
                 RuleData data = RuleData.create(row.asMap());
+                if ("aiVideoEvent".equals(event)) {
+                    Map<?, ?> fact = (Map<?, ?>) row.asMap().get("data");
+                    if (!"v01-zone-intrusion".equals(fact.get("algorithm"))) {
+                        return Mono.empty();
+                    }
+                    if ("open".equals(fact.get("phase"))) {
+                        return rules.triggered(context, data);
+                    }
+                    if ("recover".equals(fact.get("phase")) && ((Number) fact.get("activeCount")).intValue() == 0) {
+                        return rules.relieved(context, data);
+                    }
+                    return Mono.empty();
+                }
                 return "videoLost".equals(event) ? rules.triggered(context, data) : rules.relieved(context, data);
             });
+    }
+
+    private static void assertSingleRecovery(AlarmHandleHistoryService handles, String camera, long time) {
+        var handled = handles.createQuery().fetch().single().block(WAIT);
+        assertEquals(ALARM, handled.getAlarmId());
+        assertEquals(AlarmRecordEntity.generateId(camera, "device", ALARM), handled.getAlarmRecordId());
+        assertEquals(time, handled.getHandleTime());
     }
 
     private static void assertTrigger(AlarmRuleHandler.Result result, String camera) {

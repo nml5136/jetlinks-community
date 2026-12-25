@@ -315,6 +315,11 @@ public class ZlmClient {
                 .onErrorMap(error -> new IllegalStateException("ZLM fMP4 unavailable")));
     }
 
+    /** Internal fMP4 address for the station inference worker. Never expose this in a REST response. */
+    public Mono<String> analysisStream(String sourceId) {
+        return target(sourceId).map(target -> target.server().baseUrl + target.server().livePath(target.stream()));
+    }
+
     /** Capture a JPEG through the active proxy. The ZLM host needs FFmpeg and access to base-url. */
     public Mono<byte[]> snapshot(String sourceId) {
         return target(sourceId)

@@ -208,4 +208,43 @@ class VideoDeviceAdapterTest {
         assertEquals(1, messages.size());
         assertInstanceOf(ReportPropertyMessage.class, ((ChildDeviceMessage) messages.get(0)).getChildDeviceMessage());
     }
+
+    @Test
+    void analyticsUsesNativeChildMessagesAndDoesNotReplaceLastGoodValueOnFailure() {
+        StepVerifier.create(adapter.validateAnalysis(cam3, true)).expectError(BusinessException.class).verify();
+        var metadata = adapter.template("child");
+        var extension = adapter.template("analytics");
+        for (String key : List.of("events", "properties")) {
+            ((ArrayNode) metadata.get(key)).addAll((ArrayNode) extension.get(key));
+        }
+        var product = ProductInfo.builder().id("ai").protocol("test").metadata(metadata.toString()).build();
+        var binding = new VideoBinding("cam-ai", "nvr-1", "06", "source-6", true, 7);
+        StepVerifier.create(registry.register(product.addConfig(DeviceConfigKey.deviceType, "childrenDevice"))
+            .then(device("cam-ai", "ai", "nvr-1")).then(adapter.validateAnalysis(binding, true))).verifyComplete();
+
+        Map<String, Object> data = new java.util.HashMap<>(Map.of("eventId", "evt-1", "deviceId", "cam-ai",
+            "test", false, "viewVersion", 7, "phase", "reading", "occurredAt", 100L, "value", 0.0,
+            "pointId", "P01", "quality", "GOOD"));
+        StepVerifier.create(adapter.reportAnalysis(binding, data)).verifyComplete();
+        data.put("quality", "INVALID");
+        data.put("eventId", "evt-2");
+        StepVerifier.create(adapter.reportAnalysis(binding, data)).verifyComplete();
+        assertEquals(4, messages.size());
+        var props = assertInstanceOf(ReportPropertyMessage.class,
+            assertInstanceOf(ChildDeviceMessage.class, messages.get(0)).getChildDeviceMessage());
+        assertEquals(Map.of("aiMeterValue", 0.0, "aiMeterQuality", "GOOD"), props.getProperties());
+        var invalid = (ReportPropertyMessage) ((ChildDeviceMessage) messages.get(2)).getChildDeviceMessage();
+        assertEquals(Map.of("aiMeterQuality", "INVALID"), invalid.getProperties());
+        var event = (EventMessage) ((ChildDeviceMessage) messages.get(3)).getChildDeviceMessage();
+        assertEquals("aiVideoEvent", event.getEvent());
+        assertEquals("cam-ai", event.getDeviceId());
+        assertTrue(event.getHeaderOrDefault(Headers.ignoreSession));
+        assertFalse(((Map<?, ?>) event.getData()).containsKey("value"));
+        data.put("test", true);
+        StepVerifier.create(adapter.reportAnalysis(binding, data)).expectError(BusinessException.class).verify();
+        data.put("test", false);
+        data.put("viewVersion", 6);
+        StepVerifier.create(adapter.reportAnalysis(binding, data)).expectError(BusinessException.class).verify();
+        assertEquals(4, messages.size());
+    }
 }

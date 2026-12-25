@@ -25,6 +25,7 @@ import reactor.test.StepVerifier;
 import reactor.test.publisher.TestPublisher;
 
 import java.time.Duration;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -133,20 +134,34 @@ public class VideoBindingServiceTest {
     }
 
     @Test
-    void policyChangeKeepsTheBindingVersionAndControlsStreamLifetime() {
+    void policyDoesNotChangeCalibrationAndHybridFollowsOnlyMatchingPlans() {
         var row = add("cam", "01", "one");
+        monitor.scan().block();
+        assertTrue(service.list().single().block().keepAlive());
+        var next = service.setPullMode("cam", row.version(), PullMode.hybrid).block();
+        assertEquals(PullMode.hybrid, next.pullMode());
+        assertEquals(row.version(), next.version());
+        monitor.updatePlans(Map.of("cam", row.version() - 1));
+        monitor.scan().block();
+        assertEquals("idle", service.list().single().block().state());
+        monitor.updatePlans(Map.of("cam", row.version()));
         monitor.scan().block();
         assertTrue(service.list().single().block().keepAlive());
         assertEquals("healthy", service.list().single().block().state());
         when(media.snapshot("one")).thenReturn(Mono.just(new byte[]{2}));
         assertArrayEquals(new byte[]{2}, monitor.thumbnail("cam").block());
-        var next = service.setPullMode("cam", row.version(), PullMode.onDemand).block();
-        assertEquals(PullMode.onDemand, next.pullMode());
-        assertEquals(row.version(), next.version());
+        service.setPullMode("cam", row.version(), PullMode.onDemand).block();
         monitor.scan().block();
         assertEquals("idle", service.list().single().block().state());
-        assertFalse(service.list().single().block().keepAlive());
-        verify(media).stop("one");
+        monitor.analysisHeartbeat("cam", row.version(), "trial");
+        monitor.analysisHeartbeat("cam", row.version(), "plan");
+        monitor.scan().block();
+        monitor.analysisStopped("cam", row.version(), "trial");
+        monitor.scan().block();
+        assertEquals("healthy", service.list().single().block().state());
+        monitor.analysisStopped("cam", row.version(), "plan");
+        monitor.scan().block();
+        assertEquals("idle", service.list().single().block().state());
         StepVerifier.create(service.setPullMode("cam", row.version() - 1, PullMode.continuous))
             .expectError(BusinessException.class).verify();
         var off = service.save("cam", disabled(row)).block();
@@ -170,14 +185,14 @@ public class VideoBindingServiceTest {
     }
 
     @Test
-    void snapshotStartsFromIdleAndWaitsForRegistrationWithoutRepeatedStarts() {
-        service.save(null, new VideoBinding("cam", null, null, "one", true, 0)).block();
+    void analysisStartsFromIdleAndWaitsForRegistrationWithoutRepeatedStarts() {
+        var row = service.save(null, new VideoBinding("cam", null, null, "one", true, 0)).block();
         when(media.ensure("one")).thenReturn(Mono.just(false));
         when(media.registered("one")).thenReturn(Mono.just(false), Mono.just(true));
-        when(media.snapshot("one")).thenReturn(Mono.just(new byte[]{1}));
-        StepVerifier.withVirtualTime(() -> monitor.snapshot("cam"))
+        StepVerifier.withVirtualTime(() -> monitor.analysisBinding("cam", row.version())
+            .flatMap(binding -> monitor.analysisStream(binding, () -> Mono.just("ready"))))
             .expectSubscription().expectNoEvent(Duration.ofMillis(950))
-            .thenAwait(Duration.ofMillis(50)).expectNextMatches(bytes -> java.util.Arrays.equals(bytes, new byte[]{1})).verifyComplete();
+            .thenAwait(Duration.ofMillis(50)).expectNext("ready").verifyComplete();
         verify(media).ensure("one");
         verify(media, times(2)).registered("one");
         monitor.scan().block();

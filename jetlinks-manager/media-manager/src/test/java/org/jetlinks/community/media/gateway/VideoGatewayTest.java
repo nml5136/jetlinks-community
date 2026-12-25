@@ -144,7 +144,7 @@ class VideoGatewayTest {
         assertFalse(json.contains("fixture-password") || json.contains("127.0.0.1"));
         var initial = binding("01:A");
         assertEquals(PullMode.onDemand, initial.pullMode());
-        bindings.setPullMode(initial.deviceId(), initial.version(), PullMode.continuous).block();
+        bindings.setPullMode(initial.deviceId(), initial.version(), PullMode.hybrid).block();
         assertTrue(initial.deviceId().startsWith("cam-"));
         assertTrue(media.managed(initial.sourceId()));
         assertEquals("existing", binding("02").deviceId());
@@ -152,7 +152,7 @@ class VideoGatewayTest {
         verify(platform).ensureChild("nvr01", "cameras", "existing", "入口 02", true);
         Flux.range(0, 4).flatMap(i -> gateways.sync("site")).then().block();
         assertEquals(initial.version(), binding("01:A").version());
-        assertEquals(PullMode.continuous, binding("01:A").pullMode());
+        assertEquals(PullMode.hybrid, binding("01:A").pullMode());
         assertEquals(3L, bindings.list().count().block());
         var off = bindings.save(initial.deviceId(), new VideoBinding(initial.deviceId(), "nvr01", "01:A",
             initial.sourceId(), false, initial.version())).block();
@@ -170,7 +170,7 @@ class VideoGatewayTest {
         start();
         awaitSync();
         assertFalse(binding("01:A").enabled());
-        assertEquals(PullMode.continuous, binding("01:A").pullMode());
+        assertEquals(PullMode.hybrid, binding("01:A").pullMode());
         manager.reload("site").block();
         assertFalse(gateway.isAlive());
         awaitSync();

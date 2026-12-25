@@ -102,4 +102,34 @@ class VideoMenuInitializerTest {
         verify(transactions).rollback(tx);
         verify(config, never()).setProperties(any(), any());
     }
+
+    @Test
+    void analyticsHasIndependentTopLevelMenuAndGranularActions() {
+        var tree = AnalyticsMenuInitializer.definitions();
+        assertThat(tree).hasSize(9);
+        assertThat(tree.get(0).getParentId()).isNull();
+        assertThat(tree.get(0).getName()).isEqualTo("视频智能分析");
+        assertThat(tree).extracting(MenuEntity::getCode).doesNotHaveDuplicates();
+        assertThat(tree).extracting(MenuEntity::getUrl).doesNotHaveDuplicates();
+        for (MenuEntity menu : tree.subList(1, tree.size())) {
+            assertThat(menu.getParentId()).isEqualTo("video-analytics");
+            assertThat(menu.getOwner()).isEqualTo("iot");
+            assertThat(menu.getPermissions().get(0).getPermission()).isEqualTo("video-binding");
+            assertThat(menu.getPermissions().get(0).getActions()).doesNotContain("save", "delete");
+            assertThat(menu.getUrl()).startsWith("/video-analytics/");
+        }
+        assertThat(tree.get(2).getPermissions().get(0).getActions()).containsExactlyInAnyOrder("play", "query");
+        assertThat(tree.get(2).getButtons()).extracting("id").containsExactly("save");
+        assertThat(tree.get(7).getButtons()).isEmpty();
+    }
+
+    @Test
+    void analyticsInstallDoesNotOverwriteExistingTree() {
+        var analytics = new AnalyticsMenuInitializer(menus, config, TransactionalOperator.create(transactions));
+        when(config.getProperties("video-analytics-menu-v1")).thenReturn(Mono.just(ValueObject.of(Map.of())));
+        when(config.setProperties("video-analytics-menu-v1", Map.of("installed", true))).thenReturn(Mono.empty());
+        when(menus.query(any(QueryParamEntity.class))).thenReturn(Flux.just(parent), Flux.just(new MenuEntity()));
+        StepVerifier.create(analytics.install()).verifyComplete();
+        verify(menus, never()).save(any(MenuEntity.class));
+    }
 }

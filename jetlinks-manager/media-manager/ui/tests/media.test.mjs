@@ -182,14 +182,14 @@ test('paging captures only the current channels and keeps previously visited pag
   assert.equal(cache.imageFor('cam-0'), first)
 })
 
-test('missing idle and on-demand cards capture once, warm cards reuse existing streams', async t => {
+test('missing idle and hybrid cards capture once, warm cards reuse existing streams', async t => {
   const cache = createThumbnailCache()
   t.after(cache.clear)
   const requests = station(t, () => new Response('jpeg', { headers: { 'Content-Type': 'image/jpeg' } }))
   const cold = { ...row, pullMode: 'onDemand', keepAlive: false, state: 'idle' }
-  const onDemand = { ...row, deviceId: 'cam-2', pullMode: 'onDemand', keepAlive: false }
-  const warm = { ...onDemand, deviceId: 'cam-3', pullMode: 'continuous', keepAlive: true }
-  const cameras = [cold, onDemand, warm]
+  const hybrid = { ...row, deviceId: 'cam-2', pullMode: 'hybrid', keepAlive: false }
+  const warm = { ...hybrid, deviceId: 'cam-3', keepAlive: true }
+  const cameras = [cold, hybrid, warm]
   cache.sync(cameras, cameras)
   cache.sync(cameras, cameras)
   assert.ok(cache.loading(cold.deviceId))
@@ -199,7 +199,7 @@ test('missing idle and on-demand cards capture once, warm cards reuse existing s
   cache.sync(cameras, [])
   cache.sync(cameras, cameras)
   await new Promise(resolve => setImmediate(resolve))
-  cache.sync([cold, onDemand], [cold, onDemand])
+  cache.sync([cold, hybrid], [cold, hybrid])
   assert.equal(cache.imageFor(cold.deviceId), first)
   assert.deepEqual(requests.mock.calls.map(call => call.arguments[0]), [
     '/media/bindings/cam-1/snapshot.jpg', '/media/bindings/cam-2/snapshot.jpg',

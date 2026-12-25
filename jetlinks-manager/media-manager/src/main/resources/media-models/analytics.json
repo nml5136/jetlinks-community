@@ -1,0 +1,32 @@
+{
+  "name": "摄像机 AI 视频分析扩展",
+  "description": "将属性和事件合并到已有摄像头物模型后发布。保留原有信号属性和事件。",
+  "properties": [
+    {"id":"aiMeterValue","name":"最近有效读数","valueType":{"type":"double"},"expands":{"source":"device","type":["report"]}},
+    {"id":"aiMeterQuality","name":"当前读数质量","valueType":{"type":"string"},"expands":{"source":"device","type":["report"]}}
+  ],
+  "events": [
+    {
+      "id":"aiVideoEvent","name":"AI 视频分析结果","expands":{"level":"ordinary"},
+      "valueType":{"type":"object","properties":[
+        {"id":"eventId","name":"事件标识","valueType":{"type":"string"}},
+        {"id":"taskId","name":"分析任务","valueType":{"type":"string"}},
+        {"id":"algorithm","name":"业务算法","valueType":{"type":"string"}},
+        {"id":"phase","name":"阶段","valueType":{"type":"string"}},
+        {"id":"activeCount","name":"区域内未恢复目标数","valueType":{"type":"int"}},
+        {"id":"occurredAt","name":"发生时间","valueType":{"type":"long"}},
+        {"id":"pointId","name":"仪表位号","valueType":{"type":"string"}},
+        {"id":"value","name":"读数","valueType":{"type":"double"}},
+        {"id":"unit","name":"单位","valueType":{"type":"string"}},
+        {"id":"quality","name":"质量","valueType":{"type":"string"}},
+        {"id":"reasonCode","name":"原因","valueType":{"type":"string"}},
+        {"id":"alarmId","name":"算法告警标识","valueType":{"type":"string"}},
+        {"id":"trackId","name":"跟踪编号","valueType":{"type":"long"}},
+        {"id":"frameId","name":"帧标识","valueType":{"type":"string"}},
+        {"id":"viewVersion","name":"绑定版本","valueType":{"type":"long"}}
+      ]}
+    }
+  ],
+  "functions": [],
+  "tags": []
+}

@@ -26,6 +26,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 /**
  * One station owns the proxies for its aliases. A complete scan finishes before the next scan starts.
@@ -43,6 +44,7 @@ public class VideoMonitor implements SmartLifecycle {
     private final Map<String, Camera> cameras = new ConcurrentHashMap<>();
     private final Set<String> retiring = ConcurrentHashMap.newKeySet();
     private final Set<String> started = ConcurrentHashMap.newKeySet();
+    private volatile Map<String, Long> plans = Map.of();
     private volatile Disposable subscription;
 
     public VideoMonitor(VideoDeviceAdapter devices, ZlmClient media,
@@ -168,19 +170,41 @@ public class VideoMonitor implements SmartLifecycle {
         return media.stop(source).doOnSuccess(ignored -> started.remove(source));
     }
 
-    private Mono<Camera> resolve(String deviceId) {
+    // Plans keep hybrid channels warm even when their worker is reconnecting.
+    void updatePlans(Map<String, Long> active) {
+        plans = Map.copyOf(active);
+    }
+
+    // Match the worker's 30-second lease. A missing stop or dead worker cannot pin an on-demand stream.
+    void analysisHeartbeat(String deviceId, long version, String taskId) {
+        Camera camera = cameras.get(deviceId);
+        if (camera != null && camera.binding.version() == version && !taskId.isBlank()) {
+            camera.tasks.put(taskId, System.nanoTime() + Duration.ofSeconds(30).toNanos());
+        }
+    }
+
+    void analysisStopped(String deviceId, long version, String taskId) {
+        Camera camera = cameras.get(deviceId);
+        if (camera != null && camera.binding.version() == version) camera.tasks.remove(taskId);
+    }
+
+    private Mono<Camera> resolve(String deviceId, Long version) {
         return Mono.defer(() -> {
             Camera camera = cameras.get(deviceId);
-            if (camera == null) {
+            if (camera == null || version != null && camera.binding.version() != version) {
                 return Mono.error(new BusinessException("摄像头未启用或绑定已变更，请刷新后重试", 409));
             }
             return devices.validate(camera.binding).thenReturn(camera);
         });
     }
 
+    Mono<VideoBinding> analysisBinding(String deviceId, long version) {
+        return resolve(deviceId, version).map(camera -> camera.binding);
+    }
+
     // The reference covers startup as well as consumption, including cancellation and transcode fallback.
-    private <T> Flux<T> read(String id, boolean existingOnly, Function<String, Publisher<T>> consume) {
-        return resolve(id).flatMapMany(camera -> Flux.defer(() -> {
+    private <T> Flux<T> read(String id, Long version, boolean existingOnly, Function<String, Publisher<T>> consume) {
+        return resolve(id, version).flatMapMany(camera -> Flux.defer(() -> {
             if (existingOnly && !camera.keepAlive()) {
                 return Flux.error(new BusinessException("当前没有常驻视频流", 409));
             }
@@ -192,8 +216,12 @@ public class VideoMonitor implements SmartLifecycle {
         }));
     }
 
+    <T> Mono<T> analysisStream(VideoBinding binding, Supplier<Mono<T>> action) {
+        return this.<T>read(binding.deviceId(), binding.version(), false, ignored -> action.get()).singleOrEmpty();
+    }
+
     Flux<DataBuffer> live(String deviceId) {
-        return read(deviceId, false, media::live)
+        return read(deviceId, null, false, media::live)
             .doOnDiscard(DataBuffer.class, DataBufferUtils::release);
     }
 
@@ -206,13 +234,14 @@ public class VideoMonitor implements SmartLifecycle {
     }
 
     private Mono<byte[]> snapshot(String deviceId, boolean existingOnly) {
-        return read(deviceId, existingOnly, media::snapshot).singleOrEmpty()
+        return read(deviceId, null, existingOnly, media::snapshot).singleOrEmpty()
             .switchIfEmpty(Mono.error(() -> new BusinessException("摄像头绑定已变更", 409)));
     }
 
     private final class Camera {
         private final VideoBinding binding;
         private final AtomicInteger readers = new AtomicInteger();
+        private final Map<String, Long> tasks = new ConcurrentHashMap<>();
         private final ReactiveLock pullLock;
         private volatile PullMode mode;
         private volatile Sinks.Empty<Void> retired = Sinks.empty();
@@ -235,11 +264,14 @@ public class VideoMonitor implements SmartLifecycle {
         }
 
         private boolean keepAlive() {
-            return mode == PullMode.continuous;
+            return mode == PullMode.continuous || mode == PullMode.hybrid
+                && plans.getOrDefault(binding.deviceId(), -1L) == binding.version();
         }
 
         private boolean needed() {
-            return keepAlive() || readers.get() != 0;
+            long now = System.nanoTime();
+            tasks.values().removeIf(expiry -> now - expiry >= 0);
+            return keepAlive() || readers.get() != 0 || !tasks.isEmpty();
         }
 
         private Mono<Boolean> ensure() {

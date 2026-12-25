@@ -16,6 +16,17 @@ import { createThumbnailCache } from './thumbnails'
 import BindingEditor from './BindingEditor.vue'
 import GatewayPanel from './GatewayPanel.vue'
 import Preview from './Preview.vue'
+import AnalyticsPanel from './AnalyticsPanel.vue'
+import { navigate } from './workbench'
+
+const resources = new URLSearchParams(location.search).get('section') === 'resources'
+function analyze(row: Camera) {
+  if (resources) navigate('video-analytics/live?device=' + encodeURIComponent(row.deviceId))
+  else analysis.value = row
+}
+
+const analysis = ref<Camera>()
+let requested = new URLSearchParams(location.search).get('analysisDevice')
 
 const cameras = ref<Camera[]>([])
 const rights = ref({
@@ -119,6 +130,21 @@ async function refresh(auto = false) {
     const data = await api.list(signal)
     if (signal.aborted) return
     cameras.value = data
+    if (requested) {
+      const row = data.find(item => item.deviceId === requested)
+      if (!allowed('play')) message.warning('没有视频预览权限')
+      else if (row) analysis.value = row
+      else message.warning('该设备尚未绑定视频源')
+      requested = null
+    }
+    const current = analysis.value
+    if (current) {
+      const row = data.find(item => item.deviceId === current.deviceId && item.version === current.version)
+      if (!row || !allowed('play')) {
+        analysis.value = undefined
+        message.warning('视频绑定或权限已变更，已退出调试')
+      } else analysis.value = row
+    }
     const active = preview.value
     if (active && (!allowed('play') || !data.some(row => row.deviceId === active.deviceId &&
         row.version === active.version && canRequestStream(row)))) {
@@ -130,6 +156,7 @@ async function refresh(auto = false) {
   } catch (e) {
     if (!signal.aborted) {
       error.value = reason(e)
+      analysis.value = undefined
       preview.value = undefined
     }
   } finally {
@@ -206,9 +233,12 @@ async function snapshot(item: Camera) {
   <a-config-provider :locale="zhCN">
     <div class="media-layout">
       <header class="toolbar">
-        <h1><VideoCameraOutlined /> 视频接入</h1>
+        <h1><VideoCameraOutlined /> {{ resources ? '视频资源管理' : '视频接入' }}</h1>
         <div class="tools">
           <span v-if="refreshed && !error" class="muted refresh-time">{{ refreshed }} 更新</span>
+          <a-button v-if="resources && allowed('play')" @click="navigate('video-analytics/live')">
+            <template #icon><PlayCircleOutlined /></template>实时分析与算法调试
+          </a-button>
           <a-button title="刷新绑定和权限" aria-label="刷新绑定和权限" :loading="loading" :disabled="saving" @click="refresh()">
             <template #icon><ReloadOutlined /></template>
           </a-button>
@@ -300,9 +330,11 @@ async function snapshot(item: Camera) {
               <div class="status">
                 <a-badge :status="states[stateOf(row)].status" :text="states[stateOf(row)].label" />
                 <span v-if="row.enabled && row.state !== 'idle'" class="muted">{{ time(row.checkedAt) }}</span>
+                <small v-if="row.keepAlive && row.pullMode === 'hybrid'">AI 任务持续拉流</small>
                 <small v-if="row.enabled && row.detail" :class="{ warning: row.state === 'lost' }">{{ row.detail }}</small>
               </div>
               <div v-if="allowed('play') || allowed('snapshot') || allowed('save') || allowed('delete')" class="actions">
+                <a-button v-if="allowed('play')" type="link" :disabled="saving" @click="analyze(row)">AI 分析</a-button>
                 <a-button v-if="allowed('play')" aria-label="预览" :disabled="!canRequestStream(row) || saving" @click="preview = row">
                   <template #icon><PlayCircleOutlined /></template>预览
                 </a-button>
@@ -331,6 +363,8 @@ async function snapshot(item: Camera) {
                   :query-products="has(rights.products, 'query')" @close="gatewayPanel = false" @changed="refresh(true)" />
     <BindingEditor v-if="editor" :item="editor.item" :parent-id="group" :saving="saving" @close="editor = undefined"
                    @save="change($event, editor?.item ? 'update' : 'create')" />
+    <AnalyticsPanel v-if="analysis" :key="analysis.deviceId + ':' + analysis.version" :item="analysis"
+                    :cameras="cameras" :can-save="allowed('save')" @close="analysis = undefined" @select="analysis = $event" />
     <Preview v-if="preview" :item="preview" :can-snapshot="allowed('snapshot')" :downloading="taking" @close="preview = undefined" @snapshot="snapshot(preview)" />
   </a-config-provider>
 </template>
