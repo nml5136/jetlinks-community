@@ -331,6 +331,13 @@ public class ZlmClient {
             .switchIfEmpty(Mono.error(new IllegalStateException("ZLM JPEG unavailable")));
     }
 
+    /** Internal routing identity only. Does not contain a camera URL or media server key. */
+    public record StreamRoute(String server, String app, String stream) {}
+
+    public Mono<StreamRoute> streamRoute(String sourceId) {
+        return target(sourceId).map(t -> new StreamRoute(t.server().baseUrl, t.server().app, t.stream()));
+    }
+
     private record Target(ZlmClient server, String stream, Route route) {}
 
     // Resolve once at subscription. A concurrently removed gateway route must never fall back

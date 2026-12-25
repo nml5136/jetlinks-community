@@ -27,6 +27,7 @@ import reactor.test.publisher.TestPublisher;
 import java.time.Duration;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicLong;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -61,10 +62,17 @@ public class VideoBindingServiceTest {
             return mock(ZlmClient.class);
         }
 
+        final AtomicLong clock = new AtomicLong();
+
         @Bean
         VideoMonitor monitor(VideoDeviceAdapter devices, ZlmClient zlm,
                              ReactiveRepository<VideoBindingEntity, String> repository) {
-            return new VideoMonitor(devices, zlm, repository, true, Duration.ofHours(1), 2);
+            return new VideoMonitor(devices, zlm, repository, true, Duration.ofHours(1), 2) {
+                @Override
+                long monotonicTime() {
+                    return clock.get();
+                }
+            };
         }
     }
 
@@ -130,6 +138,54 @@ public class VideoBindingServiceTest {
         verify(media, times(1)).stop("one");
         assertEquals("idle", service.list().single().block().state());
         verify(devices, never()).report(any(), anyString(), anyString(), anyLong());
+    }
+
+    @Test
+    void externalReaderSharesOneColdPullRenewsAndExpiresWithoutChangingPolicy() {
+        var row = service.save(null, new VideoBinding("cam", null, null, "one", true, 0)).block();
+        var clock = context.getBean(Database.class).clock;
+        StepVerifier.create(monitor.retainSource("cam", row.version() + 1, true))
+            .expectError(BusinessException.class).verify();
+        verify(media, never()).ensure(anyString());
+        monitor.retainSource("cam", row.version(), true).block();
+        when(media.snapshot("one")).thenReturn(Mono.just(new byte[]{3}));
+        assertArrayEquals(new byte[]{3}, monitor.thumbnail("cam").block());
+        verify(media, times(1)).ensure("one");
+        clock.addAndGet(Duration.ofSeconds(60).toNanos());
+        monitor.retainSource("cam", row.version(), false).block();
+        clock.addAndGet(Duration.ofSeconds(60).toNanos());
+        monitor.scan().block();
+        var warm = service.list().single().block();
+        assertTrue(warm.keepAlive());
+        assertEquals(PullMode.onDemand, warm.pullMode());
+        verify(media, never()).stop("one");
+        clock.addAndGet(Duration.ofSeconds(6).toNanos());
+        monitor.scan().block();
+        assertFalse(service.list().single().block().keepAlive());
+        assertEquals("idle", service.list().single().block().state());
+        verify(media).stop("one");
+        monitor.retainSource("cam", row.version(), false).block();
+        service.save("cam", disabled(row)).block();
+        StepVerifier.create(monitor.retainSource("cam", row.version(), false))
+            .expectError(BusinessException.class).verify();
+        assertFalse(service.list().single().block().keepAlive());
+    }
+
+    @Test
+    void cancelledAndFailedExternalStartsReleaseTheReader() {
+        var row = service.save(null, new VideoBinding("cam", null, null, "one", true, 0)).block();
+        var pending = TestPublisher.<Boolean>create();
+        when(media.ensure("one")).thenReturn(Mono.error(new IllegalStateException()), pending.mono());
+        StepVerifier.create(monitor.retainSource("cam", row.version(), true))
+            .expectError(BusinessException.class).verify();
+        monitor.scan().block();
+        var connection = monitor.retainSource("cam", row.version(), true).subscribe();
+        pending.assertSubscribers(1);
+        connection.dispose();
+        pending.assertCancelled();
+        monitor.scan().block();
+        verify(media, times(2)).stop("one");
+        assertFalse(service.list().single().block().keepAlive());
     }
 
     @Test

@@ -201,6 +201,37 @@ public class VideoMonitor implements SmartLifecycle {
         return snapshot(deviceId, false);
     }
 
+    /**
+     * An external station consumer is a reader even when nobody has the preview open.
+     * Leases are deliberately tied to a binding revision and expire after the last
+     * successful reconciliation with its owner. No pull policy is persisted.
+     */
+    public Mono<Void> retainSource(String deviceId, long version, boolean waitForStream) {
+        return resolve(deviceId).flatMap(camera -> {
+            if (camera.binding.version() != version || camera != cameras.get(deviceId)) {
+                return Mono.error(new BusinessException("摄像机已改绑，请重新选择通道", 409));
+            }
+            if (!waitForStream) {
+                camera.renewExternal();
+                return Mono.empty();
+            }
+            // Startup is a temporary reader. A failed/cancelled pull must not create a lease.
+            camera.readers.incrementAndGet();
+            return camera.ready(false)
+                .then(Mono.<Void>fromRunnable(() -> {
+                    if (camera != cameras.get(deviceId) || camera.inactive) {
+                        throw new BusinessException("摄像机已改绑或已停用，请重新选择通道", 409);
+                    }
+                    camera.renewExternal();
+                }))
+                .doFinally(ignored -> camera.readers.decrementAndGet());
+        });
+    }
+
+    long monotonicTime() {
+        return System.nanoTime();
+    }
+
     Mono<byte[]> thumbnail(String deviceId) {
         return snapshot(deviceId, true);
     }
@@ -214,6 +245,7 @@ public class VideoMonitor implements SmartLifecycle {
         private final VideoBinding binding;
         private final AtomicInteger readers = new AtomicInteger();
         private final ReactiveLock pullLock;
+        private volatile long externalUntil = monotonicTime();
         private volatile PullMode mode;
         private volatile Sinks.Empty<Void> retired = Sinks.empty();
         private volatile VideoBindingView view;
@@ -234,8 +266,12 @@ public class VideoMonitor implements SmartLifecycle {
                                : VideoBindingView.of(binding, "idle", null, 0);
         }
 
+        private void renewExternal() {
+            externalUntil = monotonicTime() + Duration.ofSeconds(65).toNanos();
+        }
+
         private boolean keepAlive() {
-            return mode == PullMode.continuous;
+            return mode == PullMode.continuous || externalUntil - monotonicTime() > 0;
         }
 
         private boolean needed() {

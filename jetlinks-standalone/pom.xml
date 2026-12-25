@@ -26,6 +26,14 @@
             </resource>
         </resources>
         <plugins>
+            <!-- Always recreate the thin jar before boot:repackage. Otherwise a
+                 profile switch can retain libraries from the last boot archive. -->
+            <plugin>
+                <artifactId>maven-jar-plugin</artifactId>
+                <configuration>
+                    <forceCreation>true</forceCreation>
+                </configuration>
+            </plugin>
             <plugin>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <configuration>
@@ -176,6 +184,29 @@
             </dependencies>
         </profile>
 
+        <!-- Keep the menu and the status fallback while physically omitting the
+             optional analysis backend from the boot archive. UI and storage
+             profiles are selected alongside this profile, e.g. -Pvideo-only,ui,timescaledb. -->
+        <profile>
+            <id>video-only</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.springframework.boot</groupId>
+                        <artifactId>spring-boot-maven-plugin</artifactId>
+                        <configuration>
+                            <excludes>
+                                <exclude>
+                                    <groupId>org.jetlinks.community</groupId>
+                                    <artifactId>media-analytics</artifactId>
+                                </exclude>
+                            </excludes>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+
         <profile>
             <id>ui</id>
             <activation>
@@ -277,6 +308,12 @@
         <dependency>
             <groupId>${project.groupId}</groupId>
             <artifactId>network-manager</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>${project.groupId}</groupId>
+            <artifactId>media-analytics</artifactId>
             <version>${project.version}</version>
         </dependency>
 
