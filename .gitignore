@@ -31,3 +31,4 @@ application-local.yml
 dev/
 .DS_Store
 .java-version
+/config/application-default.properties

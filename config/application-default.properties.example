@@ -1,0 +1,12 @@
+# 从仓库根目录启动时，复制到 config/application-default.properties。
+# 该文件由 Spring Boot 的 default 配置加载，开发分支共用。
+# 未覆盖的参数沿用 application-default.yml。
+DB_HOST=127.0.0.1
+DB_PORT=5432
+DB_DATABASE=jetlinks
+DB_USERNAME=postgres
+DB_PASSWORD=
+REDIS_HOST=127.0.0.1
+REDIS_PORT=6379
+REDIS_PASSWORD=
+REDIS_DATABASE=0
