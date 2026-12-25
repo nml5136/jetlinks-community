@@ -1,6 +1,6 @@
 # JetLinks Community 视频分析
 
-`media-analytics` 把 AIStation V4.2 的控制接口接入 Community。浏览器进入 **物联网 → 设备管理 → 视频分析**，沿用站端登录、菜单、设备和授权体系。路由为 `/#/iot/device/video-analysis`，不需要单独启动分析网站。
+`media-analytics` 把 AIStation V4.2 的控制接口接入 Community。浏览器进入 一级菜单 **视频智能分析**，沿用站端登录、菜单、设备和授权体系。默认路由为 `/#/video-analytics/overview`，不需要单独启动分析网站。
 
 ## 模块分工
 
@@ -12,11 +12,11 @@
 | `jetlinks-manager/media-analytics` | 检查权限、空间、通道与版本，访问已登记的 V4 服务，管理测试样本和人工复核记录 |
 | AIStation V4.2 | 算子、模型、插件、任务图、推理运行时、事件、证据和 VLM 复核队列 |
 
-两个 Java 业务模块互不直接依赖。站端适配器只传递通道身份、版本、内部媒体路由和拉流请求。浏览器经同源 `/media/analytics` 访问分析服务，经 `/media/bindings` 访问视频。分析页面不接收 RTSP 明文或 GPU 节点令牌。GPU 节点直接读取中继流，Java 不转发推理视频帧。
+两个 Java 业务模块互不直接依赖。站端适配器只传递通道身份、版本、内部媒体路由和拉流请求。浏览器经同源 `/media/analytics` 访问分析服务，经 `/media/bindings` 访问视频。任务页面只接收版本化引用。只有接入管理员能验证密钥和查看已授权的中继根地址，密钥不会通过查询接口回显。GPU 节点直接读取中继流，Java 不转发推理视频帧。
 
 ## 构建和部署
 
-前后端都使用 `dev/video-analytics-v4` 分支，从 `dev-2.11` 创建并合入 `feature/video`。在与 `jetlinks-community-ui-2.11` 同级的 `jetlinks-community` 根目录执行。使用 JDK 17、Node.js 22.18 及以上、pnpm 和 npm。
+前后端都使用 `dev/video-analytics-v4` 分支。在与 `jetlinks-community-ui-2.11` 同级的 `jetlinks-community` 根目录执行。使用 JDK 17、Node.js 22.18 及以上、pnpm 和 npm。
 
 ```bash
 pnpm --dir ../jetlinks-community-ui-2.11 install
@@ -32,11 +32,20 @@ pnpm --dir ../jetlinks-community-ui-2.11 run build:server
 ./mvnw -Pvideo-only,timescaledb,ui,media-ui -pl :jetlinks-standalone -am -DskipTests package
 ```
 
-`video-only` 在 Spring Boot 重打包时排除 `media-analytics`，编译时仍会检查站端适配器。两个版本都保留视频接入。仅需暂时停用分析服务时，默认包不配置 `media.analytics` 即可。启动参数、数据库、Redis 和视频接入配置沿用 [视频接入说明](../media-manager/README.md) 和 Community 的部署说明。
+`video-only` 在 Spring Boot 重打包时排除 `media-analytics`，编译时仍会检查站端适配器。两个版本都保留视频接入。停用已注册的服务时，先停止任务并解除各空间接入。启动参数、数据库、Redis 和视频接入配置沿用 [视频接入说明](../media-manager/README.md) 和 Community 的部署说明。
 
-站端启动或首次菜单初始化时，在 `device` 下新增 `video-analysis`。不会覆盖管理员已有的同名菜单或反复重建人工删除的菜单。可用 `media.analytics.menu-enabled=false` 关闭自动安装。该开关不删除已有菜单，也不改变 API 授权。新库先完成初始化并给角色授权，再重新登录。
+站端启动或首次菜单初始化时，安装或迁移一级菜单 `video-analytics`，原 `video-analysis` 移为分析总览。保留已有分析子菜单标识和旧书签跳转，新增算法实验室，运行监控升级为服务运维。原视频接入入口不动。自动迁移在本版执行一次。可用 `media.analytics.menu-enabled=false` 关闭自动安装。该开关不删除已有菜单，也不改变 API 授权。新库先完成初始化并给角色授权，再重新登录。
 
-## 分析服务配置
+## 在页面登记分析服务
+
+首次点击 **视频智能分析** 后，具备接入配置权限的用户会看到接入向导。已有站端凭据的用户从 **服务运维 → 接入配置** 进入。详细步骤见 [接入、通道与运维操作](服务接入.md)。
+
+- 默认查找 JetLinks 所在主机的 18942 和 19452 端口以及站端受信地址。手动添加可用私网 IPv4 的 HTTPS 服务，端口 443 或 8443。其他受信地址通过 `media.analytics.trusted-endpoints[0]` 设置。需要收紧范围时设置 `media.analytics.private-https=false`。
+- 确认服务后选择空间、读取凭据、验证身份及运行环境，核对中继映射后注册。只查找服务不发送密钥。站端在保存前重新验证。浏览器访问 JetLinks 使用 HTTPS，尤其是在局域网的非回环地址上。
+- UI 注册的配置优先于初始配置，保存在 `media.analytics.registry-file`（默认 `./data/media/analytics.profile`）。加密密钥位于 `media.analytics.key-file`（默认 `./data/media/analytics.key`）。单站单实例运行，持久化上述位置并分开安全备份。配置无法解密时停止分析访问，不覆盖原文件。解除全部接入后空配置仍保留，避免重启后旧文件凭据重新启用。
+- 配置管理接口位于 `/media/analytics/service` 下，查询、发现、单地址探测、验证、保存和解除接入分别使用 GET 根路径、GET `/discover`、POST `/probe`、POST `/check`、POST `/save`、POST `/remove`。资源与重启使用 GET `/media/analytics/{space}/resources` 和 POST `/media/analytics/{space}/restart`。修改请求带 `expected` 接入修订，重启还需 `instance` 和 `confirm`。
+
+## 可选的站端文件接入与样本目录
 
 下例适用于单站点、单 V4 控制端。地址、目录和身份均为示例，按实际部署替换。只配置需要使用的空间。未启用生产时请直接省略 `live`。在 JetLinks 外部配置文件中设置以下内容。
 
@@ -60,9 +69,9 @@ media:
         rtsp: rtsp://zlm.site.internal:554
 ```
 
-- `endpoint` 配置控制端根地址。站端会添加 `/v4` 路径。跨主机应使用可信内网和 HTTPS。在浏览器中不要填写控制端和视频源的密钥。
+- `endpoint` 配置控制端根地址。站端会添加 `/v4` 路径。跨主机应使用可信内网和 HTTPS。使用文件接入时，页面可直接沿用站端凭据。
 - 每个空间使用 V4 颁发的独立服务身份。测试身份的 `principal.test` 为真，生产身份为假。写操作需要 V4 端允许管理操作。JetLinks 每次访问都重新读取凭据，轮换后无需重新编译。测试和生产使用相同的令牌会被拒绝。
-- 建议一并只读挂载 V4 对应的同名授权文件，例如 `lab.token` 与 `lab.json`。存在该文件时会验证摘要与空间。若单独挂载令牌，当前 V4 能力接口不返回身份信息，部署人员须先核实凭据所属租户、空间与角色。
+- 建议一并只读挂载 V4 对应的同名授权文件，例如 `lab.token` 与 `lab.json`。存在该文件时会验证摘要与空间。新版本由 `/v4/station` 返回身份。旧版 V4 需挂载配套授权文件才能在页面复验身份。
 - 每个接入空间对应一个固定租户。更换租户或站点前先隔离本地样本、复核表和历史数据。按站端视频绑定权限授权，本版不提供多租户共享站点下的逐通道数据隔离。
 - `samples` 是可选的 V4 预登记文件源清单。只有配置了测试空间的 `sample-directory` 和 `sources-directory` 才开放上传。两个目录必须已存在。新导入的样本在 JetLinks 和 GPU 主机上应使用相同的绝对路径。源目录应对应 GPU 端 `$AIS_HOME/sources/<tenant>`，允许站端安全创建文件和同目录硬链接，并支持 POSIX 权限。生成文件权限为 `0600`，两个进程需具备相应的文件访问权限。
 - 上传需要 JetLinks 运行环境中可调用支持 libx264 的 FFmpeg。支持 JPG、PNG、MP4、MOV，单文件上限 100 MiB。取首路视频，最长 300 秒，最大 1920×1080，去除音轨并将时间戳归零。禁用 B 帧以对齐回放和真值时间。样本保存在测试目录，列表展示最近 250 个导入文件及预设样本。清理前先核实运行任务和历史版本的依赖。
@@ -70,8 +79,8 @@ media:
 ### 绑定摄像机
 
 1. 在视频接入中完成设备启用、通道绑定、预览和截图检查。物模型应包含 `streamState`。在设备详情中也可以直接进入该设备的实时分析页。
-2. 自动映射时，`relays[].server` 必须与该通道实际使用的 ZLMediaKit HTTP 根地址精确匹配。`rtsp` 指向 GPU 能访问的 RTSP 或 RTSPS 根地址，不附加应用名、流标识、查询串或路径。站端根据实际应用名及流标识生成引用。
-3. 不具备共享源目录时，在 V4 侧预先登记受控的摄像机源，并将该源绑定到当前 JetLinks 设备版本。使用 `GET /media/bindings` 获取实际 `version`。以下片段可放入对应空间，显式绑定优先于自动映射。
+2. 优先使用 V4 授权中继，由服务接入向导映射。进入 **视频智能分析 → 视频通道 → 新建任务**，或在 **分析任务 → 新建任务 → 视频源 → 通道列表** 搜索已启用的绑定。使用旧版共享目录方案时，`relays[].server` 必须与该通道实际使用的 ZLMediaKit HTTP 根地址精确匹配。`rtsp` 指向 GPU 能访问的 RTSP 或 RTSPS 根地址，不附加应用名、流标识、查询串或路径。站端根据实际应用名及流标识生成引用。
+3. 也可选择固定引用方案，在 V4 侧预先登记受控的摄像机源，并将该源绑定到当前 JetLinks 设备版本。使用 `GET /media/bindings` 获取实际 `version`。以下片段可放入对应空间，显式绑定优先于自动映射。
 
 ```yaml
 media:
@@ -105,6 +114,8 @@ media:
 | 业务操作 | 追加权限 |
 | --- | --- |
 | 查看任务、版本、目录、监控、事件、点位和复核历史 | 无 |
+| 服务查找、注册、密钥轮换、映射与解除 | `configure` |
+| 发起 V4 受控重启 | `operate`，并要求启动器授权该 V4 身份 |
 | 预览、通道截图 | 分别为 `video-binding:play` 和 `video-binding:snapshot` |
 | 编辑、预检、导入样本、查看测试逐帧跟踪、启动及停止测试、测试回滚 | `save` |
 | 发布、停止和回滚生产任务 | `save` 和 `publish` |
@@ -122,7 +133,7 @@ media:
 - **点位监测** 覆盖指针表、数字显示仪、指示灯、阀门、表面变化和扩展点位。用抓图或本地参考图做四点校正，在校正平面设置刻度、数字框或状态区域。标定变化必须更换版本并重新采集受影响的固定参照区。过期、拒读、通信失败、标定不符时隐藏当前值，最后有效值单列展示。
 - **分析事件** 提供事件详情、证据、来源、关联、VLM 请求和人工结论。人工记录追加到 EasyORM 管理的 `media_analysis_review`，按空间、任务、事件检索。VLM 需要节点已配置复核策略及提供方。读取 V4 的事件游标不会提交 Kafka 消费进度，也不替代后续告警联动。
 - **算法实验室** 只出现在测试空间，支持注册样本和已接入的实时源。同一任务不可混合文件与实时流。仅对当前修订的单次文件回放导入真值做预评估。正式验收使用 V4 离线评测，合成素材不能证明现场精度。
-- **运行监控** 展示 GPU 型号、DeepStream 版本、流水线状态、NVDEC、采样、丢帧、重连、推理时延与输出积压。当前 V4 接口未提供 GPU 利用率、显存时序和主机日志。
+- **服务运维** 包含服务概况、任务监控和接入配置。新版 V4 提供主机与整卡资源、利用率趋势和可选的空闲实例重启。旧节点保留能力与任务监控，缺少的资源指标显示为空。任务监控可查流水线状态、NVDEC、采样、丢帧、重连、推理时延和输出积压。
 
 ## 回归验证
 
@@ -130,7 +141,7 @@ media:
 
 ```bash
 ./mvnw -pl :jetlinks-standalone -am -DskipTests=false \
-  -Dtest='AnalyticsTest,AnalyticsChannelConfigurationTest,AnalyticsMenuInitializerTest,Video*Test,Gb*Test,Onvif*Test,PreviewTranscoderTest,Zlm*Test' \
+  -Dtest='AnalyticsTest,AnalyticsRegistryTest,AnalyticsChannelConfigurationTest,AnalyticsMenuInitializerTest,Video*Test,Gb*Test,Onvif*Test,PreviewTranscoderTest,Zlm*Test' \
   -Dsurefire.failIfNoSpecifiedTests=false test
 npm --prefix jetlinks-manager/media-manager/ui test
 ```

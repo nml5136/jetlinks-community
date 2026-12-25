@@ -43,9 +43,9 @@ class AnalyticsTest {
     final AnalyticsProperties props = new AnalyticsProperties();
     final AnalyticsClient client = new AnalyticsClient(props);
     final AnalysisChannels channels = mock(AnalysisChannels.class);
-    final AnalyticsSources sources = new AnalyticsSources(props, channels);
+    final AnalyticsSources sources = new AnalyticsSources(props, channels, client);
     final AnalyticsOperations ops = new AnalyticsOperations(props, client, sources);
-    final AnalyticsController api = new AnalyticsController(client, props, sources, ops, new LabSamples(props), null);
+    final AnalyticsController api = new AnalyticsController(client, props, sources, ops, new LabSamples(props), null, null);
     final AtomicInteger requests = new AtomicInteger();
     final AtomicInteger writes = new AtomicInteger();
     HttpServer server;

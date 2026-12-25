@@ -37,9 +37,9 @@ class AnalyticsV4IT {
         space.setSampleDirectory(java.nio.file.Files.createDirectories(home.resolve("uploads")).toString());
         var client = new AnalyticsClient(props);
         var editor = identity(Set.of("query", "save", "evidence"), Set.of("query"));
-        var sources = new AnalyticsSources(props, new AnalysisDatabase().channels());
+        var sources = new AnalyticsSources(props, new AnalysisDatabase().channels(), client);
         var ops = new AnalyticsOperations(props, client, sources);
-        var api = new AnalyticsController(client, props, sources, ops, new LabSamples(props), null);
+        var api = new AnalyticsController(client, props, sources, ops, new LabSamples(props), null, null);
         var http = WebTestClient.bindToController(api)
             .webFilter((exchange, chain) -> chain.filter(exchange).contextWrite(editor))
             .configureClient().responseTimeout(Duration.ofSeconds(90)).build();
@@ -105,9 +105,9 @@ class AnalyticsV4IT {
         var editor = identity(Set.of("query", "save", "review", "evidence"), Set.of("query"));
         try (var ctx = new AnnotationConfigApplicationContext(AnalysisDatabase.class,
                 R2dbcSqlExecutorConfiguration.class, AnalysisRecords.class)) {
-            var sources = new AnalyticsSources(props, ctx.getBean(AnalysisChannels.class));
+            var sources = new AnalyticsSources(props, ctx.getBean(AnalysisChannels.class), client);
             var ops = new AnalyticsOperations(props, client, sources);
-            var api = new AnalyticsController(client, props, sources, ops, new LabSamples(props), ctx.getBean(AnalysisRecords.class));
+            var api = new AnalyticsController(client, props, sources, ops, new LabSamples(props), ctx.getBean(AnalysisRecords.class), null);
             assertEquals("READY", api.status("test").contextWrite(viewer()).block().get("state"));
             assertTrue(api.discovery("test").contextWrite(viewer()).block().path("operator_metadata").has("inside"));
             var spec = (ObjectNode) JSON.readTree(home.resolve("panel-graph.json").toFile());

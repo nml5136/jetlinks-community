@@ -24,8 +24,8 @@ import java.util.Set;
 import java.util.concurrent.TimeoutException;
 
 /**
- * Fixed-destination adapter for the AIStation V4 control plane. No inbound headers,
- * credentials, browser-specified origins, redirect targets or response cookies pass through.
+ * Adapter for approved AIStation V4 origins. Browser session headers, redirect targets
+ * and response cookies never pass through.
  */
 @Component
 final class AnalyticsClient {
@@ -39,13 +39,13 @@ final class AnalyticsClient {
         this.properties = properties;
     }
 
-    private URI destination(String path) {
+    private static URI destination(String endpoint, String path) {
         try {
-            URI uri = URI.create(properties.getEndpoint().replaceFirst("/+$", ""));
+            URI uri = URI.create(endpoint.replaceFirst("/+$", ""));
             if (uri.getHost() != null && uri.getRawUserInfo() == null && uri.getRawQuery() == null
                 && uri.getRawFragment() == null && (uri.getPort() == -1 || uri.getPort() > 0 && uri.getPort() <= 65535)
                 && Set.of("http","https").contains(uri.getScheme())
-                && path.startsWith("/v4/") && !path.contains("/../") && !path.contains("/./")) {
+                && (path.startsWith("/v4/") || path.equals("/healthz")) && !path.contains("/../") && !path.contains("/./")) {
                 return URI.create(uri + path);
             }
         } catch (IllegalArgumentException ignored) {
@@ -54,7 +54,7 @@ final class AnalyticsClient {
         throw new BusinessException("视频分析服务地址配置无效", 503);
     }
 
-    private static String readSecret(Path file) throws IOException {
+    static String readSecret(Path file) throws IOException {
         if (Files.isRegularFile(file) && Files.size(file) <= 256) {
             String value = Files.readString(file).strip();
             if (value.matches("[A-Za-z0-9_-]{24,200}")) return value;
@@ -67,9 +67,10 @@ final class AnalyticsClient {
     private void verifyIdentity(String space, Path file, String secret) throws IOException {
         String other = "test".equals(space) ? "live" : "test";
         if (properties.configured(other)) {
-            Path second = Path.of(properties.space(other).getTokenFile());
-            if (Files.isRegularFile(second) && Files.size(second) <= 256
-                && secret.equals(Files.readString(second).strip())) {
+            var otherSpace = properties.space(other);
+            var second = otherSpace.getTokenFile() == null ? null : Path.of(otherSpace.getTokenFile());
+            if (secret.equals(otherSpace.key) || second != null && Files.isRegularFile(second)
+                && Files.size(second) <= 256 && secret.equals(Files.readString(second).strip())) {
                 throw new BusinessException("测试空间和生产空间必须使用不同的分析服务凭据", 503);
             }
         }
@@ -90,11 +91,21 @@ final class AnalyticsClient {
         return token(space).then();
     }
 
-    private Mono<String> token(String space) {
+    Mono<String> token(String space) {
         return Mono.fromCallable(() -> {
             if (!properties.configured(space)) throw new BusinessException("未接入该空间的视频分析服务", 503);
             try {
-                Path file = Path.of(properties.space(space).getTokenFile());
+                var current = properties.space(space);
+                if (current.key != null) {
+                    var other = properties.space("test".equals(space) ? "live" : "test");
+                    if (current.key.equals(other.key) || other.getTokenFile() != null
+                        && Files.isRegularFile(Path.of(other.getTokenFile()))
+                        && current.key.equals(readSecret(Path.of(other.getTokenFile())))) {
+                        throw new BusinessException("测试空间和生产空间必须使用不同的分析服务凭据", 503);
+                    }
+                    return current.key;
+                }
+                Path file = Path.of(current.getTokenFile());
                 String value = readSecret(file);
                 verifyIdentity(space, file, value);
                 return value;
@@ -116,9 +127,19 @@ final class AnalyticsClient {
     }
 
     private Mono<JsonNode> request(String scope, String path, JsonNode body, Duration timeout) {
-        return token(scope).flatMap(key -> {
+        return token(scope).flatMap(key -> exchange(properties.address(), key, path, body, timeout));
+    }
+
+    /** Only the registration service may request a probe against an already allow-listed address. */
+    Mono<JsonNode> verify(String endpoint, String key, String path) {
+        return exchange(endpoint, key, path, null, Duration.ofSeconds(key == null ? 2 : 5));
+    }
+
+    private Mono<JsonNode> exchange(String endpoint, String key, String path, JsonNode body, Duration timeout) {
+        return Mono.defer(() -> {
             var req = client.method(body == null ? HttpMethod.GET : HttpMethod.POST)
-                .uri(destination(path)).headers(headers -> headers.setBearerAuth(key));
+                .uri(destination(endpoint, path));
+            if (key != null) req.headers(headers -> headers.setBearerAuth(key));
             WebClient.RequestHeadersSpec<?> call = body == null ? req : req.contentType(MediaType.APPLICATION_JSON).bodyValue(body);
             return call.exchangeToMono(response -> response.statusCode().is2xxSuccessful()
                 ? response.bodyToMono(JsonNode.class)
@@ -135,7 +156,7 @@ final class AnalyticsClient {
     Mono<Void> evidence(String scope, String path, boolean video, ServerHttpResponse out) {
         var type = video ? MediaType.valueOf("video/mp4") : MediaType.IMAGE_JPEG;
         return token(scope).flatMap(key -> client.get()
-            .uri(destination(path)).headers(h -> h.setBearerAuth(key))
+            .uri(destination(properties.address(), path)).headers(h -> h.setBearerAuth(key))
             .exchangeToMono(response -> {
                 if (!response.statusCode().is2xxSuccessful()) return failure(response);
                 if (!response.headers().contentType().filter(type::equalsTypeAndSubtype).isPresent()) {

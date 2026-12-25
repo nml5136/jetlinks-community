@@ -40,6 +40,7 @@ public class AnalyticsController {
     private final AnalyticsOperations operations;
     private final LabSamples lab;
     private final AnalysisRecords records;
+    private final AnalyticsRegistry registry;
 
     @GetMapping("/status")
     @QueryAction
@@ -51,13 +52,19 @@ public class AnalyticsController {
             result.put("actions", ACTIONS.stream().filter(action -> allows(auth, action)).toList());
             result.put("play", auth.hasPermission(BINDING, "play"));
             result.put("snapshot", auth.hasPermission(BINDING, "snapshot"));
+            result.put("connectionRevision", properties.revision());
+            if (properties.unavailable) {
+                result.put("state", "UNAVAILABLE");
+                result.put("message", "接入配置读取失败，请核对站端配置文件及加密密钥");
+                return Mono.just(result);
+            }
             if (available.isEmpty()) {
                 result.put("state", "UNREGISTERED");
                 return Mono.just(result);
             }
             String selected = available.contains(space) ? space : available.get(0);
             result.put("space", selected);
-            result.put("upload", "test".equals(selected) && LabSamples.enabled(properties.getTest()));
+            result.put("upload", "test".equals(selected) && LabSamples.enabled(properties.space("test")));
             return client.probe(selected).map(caps -> {
                 if (!caps.path("version").asText().matches("4\\.([2-9]|[1-9][0-9]+)\\..*")) {
                     result.put("state", "INCOMPATIBLE");
@@ -81,6 +88,58 @@ public class AnalyticsController {
         caps.path("plugins").forEach(plugin -> plugins.add(plugin.asText()));
         return caps.path("gpu").isArray() && !caps.path("gpu").isEmpty()
             && plugins.containsAll(Set.of("nvurisrcbin", "nvv4l2decoder", "nvstreammux", "nvinfer", "nvtracker"));
+    }
+
+    @GetMapping("/service")
+    @ResourceAction(id = "configure", name = "服务接入配置")
+    public Mono<Map<String, Object>> configuration(@RequestParam(defaultValue = "test") String space) {
+        return require("configure").flatMap(auth -> registry.configuration(space));
+    }
+
+    @GetMapping("/service/discover")
+    @ResourceAction(id = "configure", name = "服务接入配置")
+    public Mono<List<Map<String, Object>>> discover() {
+        return require("configure").flatMap(auth -> registry.discover());
+    }
+
+    @PostMapping("/service/probe")
+    @ResourceAction(id = "configure", name = "服务接入配置")
+    @AccessLogger(ignoreParameter = "*")
+    public Mono<Map<String, Object>> probe(@RequestBody Mono<JsonNode> body) {
+        return require("configure").then(body).flatMap(input -> registry.probe(input.path("endpoint").asText()));
+    }
+
+    @PostMapping("/service/check")
+    @ResourceAction(id = "configure", name = "服务接入配置")
+    @AccessLogger(ignoreParameter = "*")
+    public Mono<Map<String, Object>> check(@RequestBody Mono<JsonNode> body) {
+        return require("configure").then(body).flatMap(input -> registry.connect(input, false));
+    }
+
+    @PostMapping("/service/save")
+    @ResourceAction(id = "configure", name = "服务接入配置")
+    @AccessLogger(ignoreParameter = "*")
+    public Mono<Map<String, Object>> configure(@RequestBody Mono<JsonNode> body) {
+        return require("configure").then(body).flatMap(input -> registry.connect(input, true));
+    }
+
+    @PostMapping("/service/remove")
+    @ResourceAction(id = "configure", name = "服务接入配置")
+    @AccessLogger(ignoreParameter = "*")
+    public Mono<Map<String, Boolean>> disconnect(@RequestBody Mono<JsonNode> body) {
+        return require("configure").then(body).flatMap(registry::remove);
+    }
+
+    @GetMapping("/{space}/resources")
+    @QueryAction
+    public Mono<JsonNode> resources(@PathVariable String space) {
+        return require("query").flatMap(auth -> registry.resources(space, allows(auth, "operate")));
+    }
+
+    @PostMapping("/{space}/restart")
+    @ResourceAction(id = "operate", name = "分析服务运维")
+    public Mono<JsonNode> restart(@PathVariable String space, @RequestBody Mono<JsonNode> body) {
+        return require("operate").then(body).flatMap(input -> registry.restart(space, input));
     }
 
     @GetMapping("/{space}/cameras")

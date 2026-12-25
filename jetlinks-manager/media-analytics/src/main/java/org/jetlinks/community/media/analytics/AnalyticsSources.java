@@ -37,9 +37,27 @@ final class AnalyticsSources {
     private static final ObjectMapper JSON = new ObjectMapper();
     private final AnalyticsProperties properties;
     private final AnalysisChannels channels;
+    private final AnalyticsClient client;
 
-    record Camera(String deviceId, long version, String ref, String reason) {}
-    private record Route(Camera view, String rtsp) {}
+    record Camera(String deviceId, long version, String ref, String reason, String mode) {}
+    private record Route(Camera view, String rtsp, JsonNode remote) {}
+
+    static String serverKey(String address) {
+        return sha(address).substring(0, 32);
+    }
+
+    Flux<String> servers() {
+        return channels.list().filter(AnalysisChannels.Channel::enabled)
+            .flatMap(b -> channels.streamRoute(b.sourceId()).map(AnalysisChannels.Route::server)
+                .onErrorResume(e -> Mono.empty()), 6)
+            .distinct().sort();
+    }
+
+    private static String approved(AnalyticsProperties.Space cfg, String server, String single) {
+        var chosen = cfg.routing.get(serverKey(server));
+        if (chosen != null) return cfg.approvedRelays.contains(chosen) ? chosen : null;
+        return server.equals(single) ? cfg.approvedRelays.get(0) : null;
+    }
 
     Flux<Camera> cameras(String scope) {
         return routes(scope).map(Route::view);
@@ -47,19 +65,35 @@ final class AnalyticsSources {
 
     private Flux<Route> routes(String scope) {
         var cfg = properties.space(scope);
-        return channels.list().flatMapSequential(b -> resolve(scope, cfg, b), 8, 1);
+        // A station registered before its first camera can auto-map one server to one approved relay.
+        if (cfg.routing.isEmpty() && cfg.approvedRelays.size() == 1) {
+            return servers().take(2).collectList().flatMapMany(list -> channels.list()
+                .flatMapSequential(b -> resolve(scope, cfg, b, list.size() == 1 ? list.get(0) : null), 8, 1));
+        }
+        return channels.list().flatMapSequential(b -> resolve(scope, cfg, b, null), 8, 1);
     }
 
-    private Mono<Route> resolve(String scope, AnalyticsProperties.Space cfg, AnalysisChannels.Channel b) {
+    private Mono<Route> resolve(String scope, AnalyticsProperties.Space cfg, AnalysisChannels.Channel b, String single) {
         if (!b.enabled()) return unavailable(b, "DISABLED");
         var pins = cfg.getCameras().stream().filter(c -> b.deviceId().equals(c.deviceId())).toList();
         if (!pins.isEmpty()) {
             var pin = pins.get(0);
             if (pins.size() != 1 || pin.version() != b.version()) return unavailable(b, "REBIND");
-            return Mono.just(new Route(new Camera(b.deviceId(), b.version(), name(pin.ref()), null), null));
+            return Mono.just(new Route(new Camera(b.deviceId(), b.version(), name(pin.ref()), null, "PINNED"), null, null));
         }
-        if (!has(cfg.getSourcesDirectory()) || properties.getRelays().isEmpty()) return unavailable(b, "UNMAPPED");
+        if (cfg.approvedRelays.isEmpty() && (!has(cfg.getSourcesDirectory()) || properties.getRelays().isEmpty())) {
+            return unavailable(b, "UNMAPPED");
+        }
         return channels.streamRoute(b.sourceId()).flatMap(route -> {
+            var approved = approved(cfg, route.server(), single);
+            if (approved != null) {
+                String ref = "jl-" + sha(scope + "\n" + b.deviceId() + "\n" + b.version() + "\n"
+                    + approved + "/" + route.app() + "/" + route.stream()).substring(0, 40);
+                var input = JSON.createObjectNode().put("ref", ref).put("origin", approved)
+                    .put("app", route.app()).put("stream", route.stream());
+                return Mono.just(new Route(new Camera(b.deviceId(), b.version(), ref, null, "REMOTE"), null, input));
+            }
+            if (!has(cfg.getSourcesDirectory())) return unavailable(b, "NO_RELAY");
             var relays = properties.getRelays().stream().filter(r -> route.server().equals(r.server())).toList();
             if (relays.size() != 1) return unavailable(b, "NO_RELAY");
             String origin = relays.get(0).rtsp().replaceFirst("/+$", "");
@@ -71,12 +105,12 @@ final class AnalyticsSources {
             }
             String rtsp = origin + "/" + route.app() + "/" + route.stream();
             String ref = "jl-" + sha(scope + "\n" + b.deviceId() + "\n" + b.version() + "\n" + rtsp).substring(0, 40);
-            return Mono.just(new Route(new Camera(b.deviceId(), b.version(), ref, null), rtsp));
+            return Mono.just(new Route(new Camera(b.deviceId(), b.version(), ref, null, "MOUNTED"), rtsp, null));
         }).onErrorResume(e -> unavailable(b, "NO_RELAY"));
     }
 
     private static Mono<Route> unavailable(AnalysisChannels.Channel view, String reason) {
-        return Mono.just(new Route(new Camera(view.deviceId(), view.version(), null, reason), null));
+        return Mono.just(new Route(new Camera(view.deviceId(), view.version(), null, reason, null), null, null));
     }
 
     static String sha(String text) {
@@ -119,8 +153,14 @@ final class AnalyticsSources {
                     }).then();
                 }
                 return Flux.fromIterable(resolved.values()).flatMap(route -> {
-                    Mono<Void> register = route.rtsp == null ? Mono.empty()
-                        : write(cfg.getSourcesDirectory(), route.view.ref(), route.rtsp, scope.equals("test"));
+                    Mono<Void> register = Mono.empty();
+                    if (route.remote != null) {
+                        register = client.post(scope, "/v4/station/sources", route.remote)
+                            .filter(reply -> route.view.ref().equals(reply.path("ref").asText()))
+                            .switchIfEmpty(Mono.error(new BusinessException("视频分析节点未确认通道引用", 502))).then();
+                    } else if (route.rtsp != null) {
+                        register = write(cfg.getSourcesDirectory(), route.view.ref(), route.rtsp, scope.equals("test"));
+                    }
                     if (!start) return register;
                     return register.then(Mono.defer(() ->
                         channels.retain(route.view.deviceId(), route.view.version(), true)));

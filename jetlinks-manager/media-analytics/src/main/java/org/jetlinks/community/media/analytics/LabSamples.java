@@ -58,7 +58,7 @@ final class LabSamples {
 
     /** A browser can open only normalized laboratory clips. Never dereference a V4 URI or caller path. */
     Mono<Void> stream(String ref, ServerHttpResponse out) {
-        var space = properties.getTest();
+        var space = properties.space("test");
         if (!properties.configured("test") || !enabled(space) || !REF.matcher(ref).matches()) {
             return AnalyticsSources.missing();
         }
@@ -80,7 +80,7 @@ final class LabSamples {
     }
 
     Mono<List<Sample>> list() {
-        var space = properties.getTest();
+        var space = properties.space("test");
         if (!properties.configured("test")) return Mono.error(invalid("未配置测试空间"));
         return Mono.fromCallable(() -> {
             List<Sample> items = new ArrayList<>(space.getSamples());
@@ -101,7 +101,7 @@ final class LabSamples {
     }
 
     Mono<Sample> upload(FilePart file) {
-        var space = properties.getTest();
+        var space = properties.space("test");
         if (!enabled(space)) return Mono.error(invalid("本站未启用样本导入"));
         if (!file.filename().matches("(?i).+\\.(mp4|mov|png|jpg|jpeg)")) {
             return Mono.error(invalid("请选择 MP4、MOV、PNG 或 JPEG 文件"));

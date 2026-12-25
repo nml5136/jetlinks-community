@@ -31,6 +31,7 @@ final class AnalyticsOperations implements SmartLifecycle {
     private final AnalyticsSources sources;
     private final Map<String, Map<Revision, Set<String>>> cache = new ConcurrentHashMap<>();
     private volatile Disposable watcher;
+    private boolean started;
 
     static String graph(String id) {
         return "/v4/graphs/" + name(id);
@@ -140,11 +141,25 @@ final class AnalyticsOperations implements SmartLifecycle {
             });
     }
 
+    synchronized void resetBindings() {
+        cache.clear();
+        if (started) {
+            stop();
+            start();
+        }
+    }
+
     private record Revision(String id, long number) {}
 
     @Override
     public synchronized void start() {
-        if (isRunning()) return;
+        if (started) return;
+        started = true;
+        properties.initialize.subscribe(null, error -> log.error("初始化视频分析配置失败"), this::watchConfigured);
+    }
+
+    private synchronized void watchConfigured() {
+        if (!started || isRunning()) return;
         var scopes = List.of("test", "live").stream().filter(properties::configured).toList();
         if (scopes.isEmpty()) return;
         watcher = Flux.fromIterable(scopes)
@@ -164,6 +179,7 @@ final class AnalyticsOperations implements SmartLifecycle {
 
     @Override
     public synchronized void stop() {
+        started = false;
         if (watcher != null) watcher.dispose();
         cache.clear();
     }

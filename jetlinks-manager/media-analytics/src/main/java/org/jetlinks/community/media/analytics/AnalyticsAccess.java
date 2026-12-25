@@ -11,7 +11,7 @@ import java.util.regex.Pattern;
 final class AnalyticsAccess {
     static final String RESOURCE = "video-analytics";
     static final String BINDING = "video-binding";
-    static final List<String> ACTIONS = List.of("query", "save", "publish", "manage", "review", "evidence");
+    static final List<String> ACTIONS = List.of("query", "save", "publish", "manage", "review", "evidence", "configure", "operate");
     private static final Pattern NAME = Pattern.compile("[A-Za-z0-9][A-Za-z0-9_.-]{0,62}");
     private static final Pattern EVENT = Pattern.compile("[a-f0-9]{64}");
 
